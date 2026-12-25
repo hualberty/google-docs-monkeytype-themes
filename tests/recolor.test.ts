@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, fromOklab, oklab } from '../src/color';
-import { formatPaint, mapBackground, mapInk, mapOverlay, onRamp, parsePaint, READABLE } from '../src/recolor';
+import { colorDistance, contrast, fromOklab, mixHex, oklab } from '../src/color';
+import { formatPaint, mapBackground, mapInk, mapOverlay, onRamp, parsePaint, wantedContrast } from '../src/recolor';
 import { THEMES } from '../src/theme';
 
 const dark = THEMES.serika_dark!;
@@ -36,17 +36,31 @@ describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
     expect(mapInk(WHITE, WHITE, theme.bg, theme)).toBe(theme.bg);
   });
 
+  it('selects text in the accent color, still readable', () => {
+    const { hex, alpha } = mapOverlay({ hex: '#4e8ff8', alpha: 0.5 }, theme);
+    expect(hex).toBe(theme.main);
+    const under = mixHex(theme.bg, hex, alpha);
+    const ink = mapInk('#000000', '#a6c7fb', under, theme);
+    expect(contrast(ink, under)).toBeGreaterThanOrEqual(Math.min(3, contrast(theme.text, theme.bg)) * 0.75);
+  });
+
   it('never makes text unreadable on any background', () => {
     for (const fill of FILLS) {
       const to = mapBackground(fill, theme);
       const best = Math.max(contrast(theme.text, to), contrast(theme.bg, to));
       for (const ink of COLORS) {
-        const wanted = Math.min(READABLE, contrast(ink, fill), best);
+        const wanted = Math.min(wantedContrast(theme), contrast(ink, fill), best);
         const got = contrast(mapInk(ink, fill, to, theme), to);
         expect(got, `${ink} on ${fill}`).toBeGreaterThanOrEqual(wanted - 0.01);
       }
     }
   });
+});
+
+it('keeps low-contrast themes colorful and shaded cells visible', () => {
+  const pink = THEMES.strawberry!;
+  expect(mapInk('#0000ff', WHITE, pink.bg, pink)).toBe('#0000ff');
+  expect(colorDistance(mapBackground('#d9d9d9', pink), pink.bg)).toBeGreaterThan(0.03);
 });
 
 describe('on a dark theme', () => {
@@ -62,7 +76,8 @@ describe('on a dark theme', () => {
     expect(b).toBeLessThan(-0.05);
     expect(Math.abs(a)).toBeLessThan(0.05);
   });
-  it('keeps the color of see-through overlays', () => {
-    expect(mapOverlay('#4e8ff8', dark)).toBe('#4e8ff8');
+  it("keeps a comment highlight's color", () => {
+    const comment = { hex: '#fcbc03', alpha: 0.2 };
+    expect(mapOverlay(comment, dark)).toEqual(comment);
   });
 });

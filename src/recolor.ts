@@ -5,7 +5,17 @@
  * ramp between the theme's two colors, by lightness: black becomes the theme's
  * text, white its background, greys land in between, and colors keep their hue.
  */
-import { contrast, ensureContrast, fromOklab, mixHex, oklab, parseHex, toHex } from './color';
+import {
+  colorDistance,
+  contrast,
+  ensureContrast,
+  fromOklab,
+  luminance,
+  mixHex,
+  oklab,
+  parseHex,
+  toHex,
+} from './color';
 import type { Theme } from './theme';
 
 /** WCAG's contrast minimum for body text. */
@@ -54,39 +64,77 @@ function readableEnd(bg: string, theme: Theme): string {
 }
 
 /**
+ * The contrast we ask for: READABLE, or the theme's own if that is lower. A
+ * theme that is low-contrast by design (e.g. strawberry) stays that way; asking
+ * for more would only wash out every other color.
+ */
+export function wantedContrast(theme: Theme): number {
+  return Math.min(READABLE, contrast(theme.text, theme.bg));
+}
+
+/** How far (OKLab distance) a fill must be from what's around it to be seen. */
+const VISIBLE = 0.03;
+
+/**
+ * `fill`, moved toward `base` until the theme's text is readable on it. If that
+ * makes it vanish into `base`, it is shaded the other way, away from the text.
+ */
+export function readableFill(fill: string, base: string, theme: Theme): string {
+  const wanted = Math.min(wantedContrast(theme), contrast(theme.text, base));
+  const c = ensureContrast(fill, theme.text, base, wanted);
+  if (colorDistance(c, base) >= VISIBLE || colorDistance(fill, base) < VISIBLE) return c;
+  const away = luminance(theme.text) > luminance(base) ? '#000000' : '#ffffff';
+  return mixHex(base, away, 0.12);
+}
+
+/**
  * A color text sits on: the page, a highlight, a shaded cell. A color that
  * already suits the theme's text is kept. Otherwise it goes on the ramp, and
- * mid-tones are moved until one of the theme's colors can be read on them.
+ * is moved, if needed, until one of the theme's colors can be read on it.
  */
 export function mapBackground(hex: string, theme: Theme): string {
-  const wanted = Math.min(READABLE, contrast(theme.text, theme.bg));
+  const wanted = wantedContrast(theme);
   if (!isGrey(hex) && contrast(hex, theme.text) >= wanted) return hex;
   const mapped = onRamp(hex, theme);
-  const end = readableEnd(mapped, theme);
-  const other = end === theme.text ? theme.bg : theme.text;
-  return ensureContrast(mapped, end, other, wanted);
+  return readableEnd(mapped, theme) === theme.text
+    ? readableFill(mapped, theme.bg, theme)
+    : ensureContrast(mapped, theme.bg, theme.text, wanted);
 }
 
 /**
  * Text and lines. `from` is what Docs drew underneath, `to` what we drew there
- * instead. "Readable" means READABLE, or the original's own contrast if that
- * was lower, so text that was faint or hidden (white on white) stays that way.
- * A color that is still readable is kept, greys always follow the theme, and
- * whatever has to be adjusted gets its original contrast back if possible.
+ * instead. Text is readable if it reaches `wantedContrast`, or the original's
+ * own contrast if that was lower, so text that was faint or hidden (white on
+ * white) stays that way. A color that is still readable is kept, greys always
+ * follow the theme, and a grey that has to be adjusted gets its original
+ * contrast back if possible.
  */
 export function mapInk(hex: string, from: string, to: string, theme: Theme): string {
+  const wanted = wantedContrast(theme);
   const original = contrast(hex, from);
-  const readable = (c: string) => contrast(c, to) >= Math.min(READABLE, original);
+  const readable = (c: string) => contrast(c, to) >= Math.min(wanted, original);
   if (!isGrey(hex) && readable(hex)) return hex;
   const mapped = onRamp(hex, theme);
   if (readable(mapped)) return mapped;
-  return ensureContrast(mapped, to, readableEnd(to, theme), isGrey(hex) ? original : READABLE);
+  return ensureContrast(mapped, to, readableEnd(to, theme), isGrey(hex) ? original : wanted);
 }
 
+/** The blue Docs paints selected text on, at half strength. */
+const SELECTION = '#4e8ff8';
+const SELECTION_MIN_ALPHA = 0.25;
+
 /**
- * A see-through overlay, such as the selection or a comment's highlight. Its
- * color already shows on any page, so only greys are mapped.
+ * A see-through overlay, such as the selection or a comment's highlight. The
+ * selection takes the theme's accent, lighter if text would be hard to read on
+ * it. Other colors already show on any page, so only greys are mapped.
  */
-export function mapOverlay(hex: string, theme: Theme): string {
-  return isGrey(hex) ? onRamp(hex, theme) : hex;
+export function mapOverlay(paint: Paint, theme: Theme): Paint {
+  if (paint.hex === SELECTION) {
+    const readable = (alpha: number) =>
+      contrast(theme.text, mixHex(theme.bg, theme.main, alpha)) >= READABLE;
+    let alpha = paint.alpha;
+    while (alpha > SELECTION_MIN_ALPHA && !readable(alpha)) alpha -= 0.05;
+    return { hex: theme.main, alpha: Number(alpha.toFixed(2)) };
+  }
+  return { hex: isGrey(paint.hex) ? onRamp(paint.hex, theme) : paint.hex, alpha: paint.alpha };
 }

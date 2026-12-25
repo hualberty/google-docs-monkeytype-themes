@@ -32,6 +32,13 @@ interface Background {
 
 const PAPER = '#ffffff';
 
+/**
+ * In some browsers (seen in Firefox) Docs sometimes draws the page's color as
+ * an SVG rectangle behind a see-through canvas, instead of on the canvas.
+ */
+const PAGE_CLASS = 'kix-page-paginated';
+const PAPER_RECT = `:scope > .${TILE_CLASS}:first-child > svg > rect`;
+
 export interface Hook {
   /** Changes the theme and has Docs repaint. `null` restores Docs' colors. */
   setTheme(theme: Theme | null): void;
@@ -42,6 +49,7 @@ export function installHook(): Hook {
   let theme: Theme | null = null;
   let cache = new Map<string, string>();
   const backgrounds = new WeakMap<HTMLCanvasElement, Background[]>();
+  let papers = new WeakMap<HTMLCanvasElement, { from: string; to: string }>();
   /** Where the current path started, to know what a line is drawn on. */
   const pathStart = new WeakMap<Ctx, [number, number]>();
 
@@ -91,7 +99,20 @@ export function installHook(): Hook {
       const b = list[i]!;
       if (p.left >= b.left && p.left <= b.right && p.top >= b.top && p.top <= b.bottom) return b;
     }
-    return { from: PAPER, to: theme!.bg };
+    return paper(ctx);
+  };
+
+  /** The page itself: its SVG rectangle if it has one, which we recolor. */
+  const paper = (ctx: Ctx): { from: string; to: string } => {
+    const known = papers.get(ctx.canvas);
+    if (known) return known;
+    const rect = ctx.canvas.closest(`.${PAGE_CLASS}`)?.querySelector<SVGElement>(PAPER_RECT);
+    const paint = rect && parsePaint(rect.getAttribute('fill') ?? '');
+    if (!rect || paint?.alpha !== 1) return { from: PAPER, to: theme!.bg };
+    const found = { from: paint.hex, to: mapBackground(paint.hex, theme!) };
+    rect.style.fill = found.to;
+    papers.set(ctx.canvas, found);
+    return found;
   };
 
   const ink = (ctx: Ctx, style: unknown, x: number, y: number): string | null => {
@@ -109,19 +130,22 @@ export function installHook(): Hook {
     const paint = typeof style === 'string' ? parsePaint(style) : null;
     if (!paint) return null;
     const solid = paint.alpha === 1;
-    const hex = cached(`bg ${style}`, () =>
-      solid ? mapBackground(paint.hex, theme!) : mapOverlay(paint.hex, theme!),
+    const color = cached(`bg ${style}`, () =>
+      formatPaint(
+        solid ? { hex: mapBackground(paint.hex, theme!), alpha: 1 } : mapOverlay(paint, theme!),
+      ),
     );
+    const mapped = parsePaint(color)!;
     const b = box(ctx, x, y, w, h);
     const below = solid ? null : under(ctx, x + w / 2, y + h / 2);
     const list = solid ? dropCovered(ctx, b) : listFor(ctx);
     list.push({
       ...b,
       from: below ? mixHex(below.from, paint.hex, paint.alpha) : paint.hex,
-      to: below ? mixHex(below.to, hex, paint.alpha) : hex,
+      to: below ? mixHex(below.to, mapped.hex, mapped.alpha) : mapped.hex,
     });
     if (list.length > MAX_BACKGROUNDS) list.splice(0, MAX_BACKGROUNDS / 2);
-    return formatPaint({ hex, alpha: paint.alpha });
+    return color;
   };
 
   /**
@@ -183,12 +207,21 @@ export function installHook(): Hook {
   };
   observe<[number, number]>('moveTo', (c, [x, y]) => pathStart.set(c, [x, y]));
   observe<RectArgs>('rect', (c, [x, y]) => pathStart.set(c, [x, y]));
-  observe<RectArgs>('clearRect', (c, [x, y, w, h]) => dropCovered(c, box(c, x, y, w, h)));
+  observe<RectArgs>('clearRect', (c, [x, y, w, h]) => {
+    dropCovered(c, box(c, x, y, w, h));
+    // Every repaint starts with a clear, so look at the page's color again.
+    papers.delete(c.canvas);
+    paper(c);
+  });
 
   return {
     setTheme(next) {
       theme = next;
       cache = new Map();
+      papers = new WeakMap();
+      for (const page of document.querySelectorAll(`.${PAGE_CLASS}`)) {
+        page.querySelector<SVGElement>(PAPER_RECT)?.style.removeProperty('fill');
+      }
       // The browser's own signal that a canvas lost its drawing. Docs answers
       // by painting every page again, now through the new theme.
       for (const canvas of document.querySelectorAll(`canvas.${TILE_CLASS}`)) {

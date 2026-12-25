@@ -39,13 +39,20 @@ export function contrast(a: string, b: string): number {
 }
 
 /**
- * `fg` if it reaches `min` contrast against `bg`; otherwise `fg` mixed toward
- * `toward` just far enough to reach it (or `toward` itself if nothing does).
+ * `fg` if it reaches `min` contrast against `bg` (or every one of them);
+ * otherwise `fg` mixed toward `toward` just far enough to reach it (or `toward`
+ * itself if nothing does).
  */
-export function ensureContrast(fg: string, bg: string, toward: string, min: number): string {
+export function ensureContrast(
+  fg: string,
+  bg: string | string[],
+  toward: string,
+  min: number,
+): string {
+  const bgs = [bg].flat();
   for (let i = 0; i < 20; i++) {
     const c = mixHex(fg, toward, i / 20);
-    if (contrast(c, bg) >= min) return c;
+    if (bgs.every((b) => contrast(c, b) >= min)) return c;
   }
   return toward;
 }
@@ -87,4 +94,11 @@ export function fromOklab([L, a, b]: Triple): string {
     k = lo;
   }
   return toHex(linear(k).map((c) => fromLinear(Math.min(1, Math.max(0, c)))) as Triple);
+}
+
+/** Perceptual difference between two colors (distance in OKLab; 0 = same). */
+export function colorDistance(a: string, b: string): number {
+  const [l1, a1, b1] = oklab(a);
+  const [l2, a2, b2] = oklab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 }

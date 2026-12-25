@@ -1,4 +1,5 @@
 import { FILTER_CSS, filterSvg } from '../src/filter';
+import { iconFilters, interfaceCss } from '../src/interface';
 import { THEME_EVENT } from '../src/messages';
 import * as settings from '../src/settings';
 import { THEMES } from '../src/theme';
@@ -20,19 +21,16 @@ export default defineContentScript({
       ]);
       const theme = THEMES[id] ?? THEMES[settings.themeId.fallback]!;
 
-      let css = '';
-      if (method !== 'off') {
-        // The typing cursor is HTML, and Docs' black one would vanish.
-        css += `.kix-cursor-caret { border-color: ${theme.caret} !important; }\n`;
-      }
-      if (method === 'filter') {
-        css += FILTER_CSS;
-        const parsed = new DOMParser().parseFromString(
-          `<svg xmlns="http://www.w3.org/2000/svg">${filterSvg(theme)}</svg>`,
-          'image/svg+xml',
-        );
-        svg.replaceChildren(document.importNode(parsed.documentElement.firstElementChild!, true));
-      }
+      const filters = method === 'off' ? '' : iconFilters(theme);
+      let css = method === 'off' ? '' : interfaceCss(theme);
+      if (method === 'filter') css += FILTER_CSS;
+      const parsed = new DOMParser().parseFromString(
+        `<svg xmlns="http://www.w3.org/2000/svg">${filters}${method === 'filter' ? filterSvg(theme) : ''}</svg>`,
+        'image/svg+xml',
+      );
+      svg.replaceChildren(
+        ...[...parsed.documentElement.children].map((el) => document.importNode(el, true)),
+      );
       style.textContent = css;
       if (!style.isConnected) document.documentElement.append(style, svg);
 

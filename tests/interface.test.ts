@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { colorDistance, contrast } from '../src/color';
+import { ACCENT_CONTRAST, interfaceCss, toRoles } from '../src/interface';
+import { wantedContrast } from '../src/recolor';
+import { THEMES } from '../src/theme';
+
+describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
+  const roles = toRoles(theme) as Record<string, string>;
+  const wanted = wantedContrast(theme);
+
+  it('keeps the page and text in the theme colors', () => {
+    expect(roles.surface).toBe(theme.bg);
+    expect(roles['on-surface']).toBe(theme.text);
+  });
+
+  it('has readable labels and accents', () => {
+    for (const on of ['surface', 'surface-container-low']) {
+      // The theme's own text is the most we can offer on a panel.
+      const best = contrast(theme.text, roles[on]!);
+      const at = (role: string) => contrast(roles[role]!, roles[on]!);
+      expect(at('on-surface-variant')).toBeGreaterThanOrEqual(Math.min(wanted, best) - 0.01);
+      expect(at('primary')).toBeGreaterThanOrEqual(Math.min(ACCENT_CONTRAST, wanted, best) - 0.01);
+    }
+    expect(contrast(roles['on-primary']!, roles.primary!)).toBeGreaterThanOrEqual(
+      Math.min(ACCENT_CONTRAST, wanted) - 0.01,
+    );
+  });
+
+  it('shows what is selected', () => {
+    expect(
+      colorDistance(roles['primary-container']!, roles['surface-container-low']!),
+    ).toBeGreaterThan(0.03);
+  });
+});
+
+it('sets every color in both forms Docs reads', () => {
+  const css = interfaceCss(THEMES.serika_dark!);
+  expect(css).toContain('--gm3-sys-color-surface: #323437 !important;');
+  expect(css).toContain('--gm3-sys-color-surface-rgb: 50,52,55 !important;');
+  expect(css).not.toContain('undefined');
+});

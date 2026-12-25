@@ -15,6 +15,10 @@ Checked on public Google Docs in December 2026.
 The interface reads about 60 color variables, each with a fallback because
 Docs doesn't set them. Setting them ourselves recolors most of it.
 
+Icons are grey pictures, so an SVG filter keeps their shape and paints them in
+one theme color. Swatches in the color picker, avatars, and other people's
+cursors keep their own colors, because those colors mean something.
+
 ## The canvas: draw hook
 
 Docs paints a page by calling canvas methods: fill the page white, fill the
@@ -30,6 +34,9 @@ color during the call.
 - **Readability needs memory:** white text on a dark cell and white text on the
   page are the same call. The hook remembers which backgrounds it drew, and
   checks text against the one underneath.
+- **Two ways to draw the page:** in Firefox, Docs sometimes makes the page's
+  color an SVG shape behind a see-through canvas. The hook recolors that shape
+  too. Check Firefox several times, since the mode varies between loads.
 - **Privacy:** the hook runs where document text passes through. It must never
   read, store or send it.
 
@@ -40,13 +47,17 @@ color during the call.
 - Other colors are kept if they are still readable, and otherwise adjusted
   with their hue kept.
 - Text that was faint or hidden in the original stays that way.
+- Readable means 4.5:1, or the theme's own text contrast if that is lower.
+  Themes that are low-contrast by design (e.g. strawberry) stay that way.
+  Accents need 3:1.
 - Images are never touched.
 - Theme choice is the user's: no themes are hidden or switched automatically.
 
 ## Milestones
 
 1. **Canvas proof** (done): hook against filter, three themes, a test popup.
-2. **Interface colors:** toolbar, menus, sidebar, comments, dialogs.
+2. **Interface colors** (done): toolbar, menus, sidebar, comments, dialogs, and
+   the selection in the theme's accent.
 3. **All themes and the popup:** importer, search and hover preview from
    Lichess Themes. The filter goes away.
 4. **Effects and edge cases:** animated cursors, a "white behind images" toggle
@@ -57,7 +68,8 @@ color during the call.
 
 - **Google changes how Docs draws.** The class name, the draw calls and the
   repaint signal are all undocumented. If the hook fails, Docs draws normally.
-  `tests/live.mjs` shows whether it still works.
+  `tests/live.mjs` shows whether it still works, and
+  `tests/audit.mjs` lists interface colors that aren't the theme's.
 - **Google ships its own dark mode.** Docs' CSS already has a `docsDarkMode`
   class.
 - **Naming:** Chrome allows "for Google Docs™" but not Google's trademarks as

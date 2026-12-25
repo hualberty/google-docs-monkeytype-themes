@@ -5,9 +5,23 @@
 import { launch } from './chromium.mjs';
 
 const pageHtml = `<!DOCTYPE html><body style="margin:0">
-<div class="kix-cursor"><div class="kix-cursor-caret" style="border-left:2px solid #000;height:20px"></div></div>
+<div class="kix-cursor"><div class="kix-cursor-caret" id="kix-current-user-cursor-caret" style="border-left:2px solid #000;height:20px"></div></div>
+<div class="kix-cursor"><div class="kix-cursor-caret" id="theirs" style="border-left:2px solid #b80672;height:20px"></div></div>
+<p id="menu" style="color:var(--gm3-sys-color-on-surface,#1f1f1f);background:rgba(var(--gm3-sys-color-surface-rgb,255,255,255),.5)">Menu</p>
+<div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
 <canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><canvas id="other" width="10" height="10"></canvas>
+<div class="kix-page-paginated"><div class="kix-canvas-tile-content"><svg width="50" height="50"><rect id="paper" width="50" height="50" fill="rgba(255,255,255,1)"></rect></svg></div>
+<div><canvas class="kix-canvas-tile-content" id="clear" width="50" height="50"></canvas></div></div>
 <script>
+// The other way Docs draws a page: its color is an SVG shape behind the canvas.
+const clear = document.getElementById('clear');
+function paintClear() {
+  const k = clear.getContext('2d');
+  k.clearRect(0, 0, 50, 50);
+  k.font = '20px monospace'; k.fillStyle = '#000000'; k.fillText('\\u2588\\u2588', 0, 30);
+}
+clear.addEventListener('contextrestored', paintClear);
+paintClear();
 const tile = document.querySelector('.kix-canvas-tile-content');
 const c = tile.getContext('2d');
 const img = document.createElement('canvas'); img.width = img.height = 20;
@@ -72,11 +86,26 @@ check('dark cell kept', await pixel(190, 110), '#1c4587');
 check('white text on dark cell', await pixel(20, 120), '#d1d0c5');
 check('line', await pixel(300, 200), '#d1d0c5');
 check('image untouched', await pixel(110, 250), '#00ff00');
-check('selection over the theme', await pixel(220, 250), '#406297');
+check('selection over the theme', await pixel(220, 250), '#5e552e');
 check('other canvases untouched', await pixel(5, 5, '#other'), '#ffffff');
 check("Docs' own color state untouched", await page.evaluate(() => window.leak ?? 'none'), 'none');
-const caret = () => page.$eval('.kix-cursor-caret', (e) => getComputedStyle(e).borderLeftColor);
+const caret = () => page.$eval('#kix-current-user-cursor-caret', (e) => getComputedStyle(e).borderLeftColor);
 check('cursor', await caret(), 'rgb(226, 183, 20)');
+check("someone else's cursor", await page.$eval('#theirs', (e) => getComputedStyle(e).borderLeftColor), 'rgb(184, 6, 114)');
+const menu = () => page.$eval('#menu', (e) => `${getComputedStyle(e).color} on ${getComputedStyle(e).backgroundColor}`);
+check('menu', await menu(), 'rgb(209, 208, 197) on rgba(50, 52, 55, 0.5)');
+const iconFilter = () => page.$eval('.docs-icon-img', (e) => getComputedStyle(e).filter);
+check('icon', await iconFilter(), 'url("#mt-themes-icon")');
+
+console.log('-- page color drawn as SVG');
+const paper = () => page.$eval('#paper', (e) => getComputedStyle(e).fill);
+check('white page', await paper(), 'rgb(50, 52, 55)');
+check('black text', await pixel(5, 22, '#clear'), '#d1d0c5');
+await page.evaluate(() => {
+  document.getElementById('paper').setAttribute('fill', 'rgba(28,69,135,1)');
+  window.paintClear();
+});
+check('custom page color kept', await paper(), 'rgb(28, 69, 135)');
 
 console.log('-- partial repaints, as while typing');
 await page.evaluate(() => { for (let i = 0; i < 3000; i++) window.paint(true); });
@@ -91,6 +120,10 @@ check('light theme text', await pixel(20, 25), '#323437');
 await popup.selectOption('#method', 'off');
 check('off: page', await pageBecomes('#ffffff'), '#ffffff');
 check('off: text', await pixel(20, 25), '#000000');
+check('off: page as SVG', await paper(), 'rgb(28, 69, 135)');
+check('off: SVG page not styled', await page.$eval('#paper', (e) => e.style.fill), '');
+check('off: menu', await menu(), 'rgb(31, 31, 31) on rgba(255, 255, 255, 0.5)');
+check('off: icon', await iconFilter(), 'none');
 check('off: cursor', await caret(), 'rgb(0, 0, 0)');
 await popup.selectOption('#method', 'hook');
 await pageBecomes('#e1e1e3');
