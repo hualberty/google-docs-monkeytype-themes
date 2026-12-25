@@ -1,0 +1,92 @@
+/**
+ * Decides which color replaces each color Docs draws with.
+ *
+ * Docs always draws for a white page with black text. We put every color on a
+ * ramp between the theme's two colors, by lightness: black becomes the theme's
+ * text, white its background, greys land in between, and colors keep their hue.
+ */
+import { contrast, ensureContrast, fromOklab, mixHex, oklab, parseHex, toHex } from './color';
+import type { Theme } from './theme';
+
+/** WCAG's contrast minimum for body text. */
+export const READABLE = 4.5;
+
+export interface Paint {
+  /** #rrggbb */
+  hex: string;
+  alpha: number;
+}
+
+/** Parses what a canvas reports for fillStyle: #rrggbb or rgba(r, g, b, a). */
+export function parsePaint(style: string): Paint | null {
+  if (/^#[0-9a-f]{6}$/i.test(style)) return { hex: style.toLowerCase(), alpha: 1 };
+  const m = /^rgba?\((\d+), ?(\d+), ?(\d+)(?:, ?([\d.]+))?\)$/.exec(style);
+  if (!m) return null;
+  return {
+    hex: toHex([Number(m[1]), Number(m[2]), Number(m[3])]),
+    alpha: m[4] === undefined ? 1 : Number(m[4]),
+  };
+}
+
+export function formatPaint({ hex, alpha }: Paint): string {
+  return alpha === 1 ? hex : `rgba(${parseHex(hex).join(', ')}, ${alpha})`;
+}
+
+const isGrey = (hex: string) => {
+  const [r, g, b] = parseHex(hex);
+  return r === g && g === b;
+};
+
+/** Places a color on the theme's text-to-background ramp, keeping its hue. */
+export function onRamp(hex: string, theme: Theme): string {
+  const [L, a, b] = oklab(hex);
+  const ramp = mixHex(theme.text, theme.bg, Math.min(1, Math.max(0, L)));
+  if (isGrey(hex)) return ramp;
+  const [rampL, rampA, rampB] = oklab(ramp);
+  // The more colorful the original, the less of the theme's own tint it gets.
+  const tint = 1 - Math.min(1, Math.hypot(a, b) / 0.1);
+  return fromOklab([rampL, a + rampA * tint, b + rampB * tint]);
+}
+
+/** Whichever of the theme's two colors reads better on `bg`. */
+function readableEnd(bg: string, theme: Theme): string {
+  return contrast(theme.text, bg) >= contrast(theme.bg, bg) ? theme.text : theme.bg;
+}
+
+/**
+ * A color text sits on: the page, a highlight, a shaded cell. A color that
+ * already suits the theme's text is kept. Otherwise it goes on the ramp, and
+ * mid-tones are moved until one of the theme's colors can be read on them.
+ */
+export function mapBackground(hex: string, theme: Theme): string {
+  const wanted = Math.min(READABLE, contrast(theme.text, theme.bg));
+  if (!isGrey(hex) && contrast(hex, theme.text) >= wanted) return hex;
+  const mapped = onRamp(hex, theme);
+  const end = readableEnd(mapped, theme);
+  const other = end === theme.text ? theme.bg : theme.text;
+  return ensureContrast(mapped, end, other, wanted);
+}
+
+/**
+ * Text and lines. `from` is what Docs drew underneath, `to` what we drew there
+ * instead. "Readable" means READABLE, or the original's own contrast if that
+ * was lower, so text that was faint or hidden (white on white) stays that way.
+ * A color that is still readable is kept, greys always follow the theme, and
+ * whatever has to be adjusted gets its original contrast back if possible.
+ */
+export function mapInk(hex: string, from: string, to: string, theme: Theme): string {
+  const original = contrast(hex, from);
+  const readable = (c: string) => contrast(c, to) >= Math.min(READABLE, original);
+  if (!isGrey(hex) && readable(hex)) return hex;
+  const mapped = onRamp(hex, theme);
+  if (readable(mapped)) return mapped;
+  return ensureContrast(mapped, to, readableEnd(to, theme), isGrey(hex) ? original : READABLE);
+}
+
+/**
+ * A see-through overlay, such as the selection or a comment's highlight. Its
+ * color already shows on any page, so only greys are mapped.
+ */
+export function mapOverlay(hex: string, theme: Theme): string {
+  return isGrey(hex) ? onRamp(hex, theme) : hex;
+}

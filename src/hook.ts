@@ -1,0 +1,200 @@
+/**
+ * The draw hook. Docs paints its pages by calling canvas methods, such as
+ * "fill this rectangle white" and "paint this text black". We wrap those
+ * methods and swap the color, only on Docs' page canvases and only during the
+ * call, so Docs never sees a color it didn't set.
+ *
+ * Privacy: these methods also receive the document's text. This file never
+ * reads, stores or sends it; the arguments are passed on untouched.
+ */
+import { mixHex } from './color';
+import { formatPaint, mapBackground, mapInk, mapOverlay, parsePaint } from './recolor';
+import type { Theme } from './theme';
+
+export const TILE_CLASS = 'kix-canvas-tile-content';
+
+/** Filled rectangles this thin are lines (underlines, rules), not backgrounds. */
+const LINE_THICKNESS = 3;
+/** Oldest backgrounds are forgotten past this many, so memory stays bounded. */
+const MAX_BACKGROUNDS = 2000;
+
+type Ctx = CanvasRenderingContext2D;
+
+interface Background {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /** The color Docs drew, and the color we drew instead. */
+  from: string;
+  to: string;
+}
+
+const PAPER = '#ffffff';
+
+export interface Hook {
+  /** Changes the theme and has Docs repaint. `null` restores Docs' colors. */
+  setTheme(theme: Theme | null): void;
+}
+
+export function installHook(): Hook {
+  const proto = CanvasRenderingContext2D.prototype;
+  let theme: Theme | null = null;
+  let cache = new Map<string, string>();
+  const backgrounds = new WeakMap<HTMLCanvasElement, Background[]>();
+  /** Where the current path started, to know what a line is drawn on. */
+  const pathStart = new WeakMap<Ctx, [number, number]>();
+
+  const active = (ctx: Ctx) => theme !== null && ctx.canvas.classList.contains(TILE_CLASS);
+
+  const cached = (key: string, make: () => string) => {
+    let value = cache.get(key);
+    if (value === undefined) {
+      if (cache.size > 5000) cache.clear();
+      cache.set(key, (value = make()));
+    }
+    return value;
+  };
+
+  const listFor = (ctx: Ctx) => {
+    let list = backgrounds.get(ctx.canvas);
+    if (!list) backgrounds.set(ctx.canvas, (list = []));
+    return list;
+  };
+
+  const box = (ctx: Ctx, x: number, y: number, w: number, h: number) => {
+    const m = ctx.getTransform();
+    const xs = [m.a * x + m.c * y + m.e, m.a * (x + w) + m.c * (y + h) + m.e];
+    const ys = [m.b * x + m.d * y + m.f, m.b * (x + w) + m.d * (y + h) + m.f];
+    return {
+      left: Math.min(...xs),
+      top: Math.min(...ys),
+      right: Math.max(...xs),
+      bottom: Math.max(...ys),
+    };
+  };
+
+  /** Forget backgrounds that something new has fully covered. */
+  const dropCovered = (ctx: Ctx, b: Omit<Background, 'from' | 'to'>) => {
+    const kept = listFor(ctx).filter(
+      (o) => o.left < b.left || o.top < b.top || o.right > b.right || o.bottom > b.bottom,
+    );
+    backgrounds.set(ctx.canvas, kept);
+    return kept;
+  };
+
+  /** The topmost background at a point, before and after recoloring. */
+  const under = (ctx: Ctx, x: number, y: number): { from: string; to: string } => {
+    const p = box(ctx, x, y, 0, 0);
+    const list = listFor(ctx);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const b = list[i]!;
+      if (p.left >= b.left && p.left <= b.right && p.top >= b.top && p.top <= b.bottom) return b;
+    }
+    return { from: PAPER, to: theme!.bg };
+  };
+
+  const ink = (ctx: Ctx, style: unknown, x: number, y: number): string | null => {
+    const paint = typeof style === 'string' ? parsePaint(style) : null;
+    if (!paint) return null; // a gradient or pattern: leave it alone
+    const { from, to } = under(ctx, x, y);
+    return cached(`ink ${style} ${from} ${to}`, () =>
+      formatPaint({ hex: mapInk(paint.hex, from, to, theme!), alpha: paint.alpha }),
+    );
+  };
+
+  /** Records a filled rectangle as a background and returns its new color. */
+  const background = (ctx: Ctx, x: number, y: number, w: number, h: number): string | null => {
+    const style = ctx.fillStyle;
+    const paint = typeof style === 'string' ? parsePaint(style) : null;
+    if (!paint) return null;
+    const solid = paint.alpha === 1;
+    const hex = cached(`bg ${style}`, () =>
+      solid ? mapBackground(paint.hex, theme!) : mapOverlay(paint.hex, theme!),
+    );
+    const b = box(ctx, x, y, w, h);
+    const below = solid ? null : under(ctx, x + w / 2, y + h / 2);
+    const list = solid ? dropCovered(ctx, b) : listFor(ctx);
+    list.push({
+      ...b,
+      from: below ? mixHex(below.from, paint.hex, paint.alpha) : paint.hex,
+      to: below ? mixHex(below.to, hex, paint.alpha) : hex,
+    });
+    if (list.length > MAX_BACKGROUNDS) list.splice(0, MAX_BACKGROUNDS / 2);
+    return formatPaint({ hex, alpha: paint.alpha });
+  };
+
+  /**
+   * Replaces a drawing method. `pick` returns the color to use for this call,
+   * or null to leave it alone. Whatever goes wrong in here, Docs still draws.
+   */
+  const wrap = <A extends unknown[]>(
+    name: keyof Ctx,
+    prop: 'fillStyle' | 'strokeStyle',
+    pick: (ctx: Ctx, args: A) => string | null,
+  ) => {
+    const original = proto[name] as (...args: A) => unknown;
+    (proto as unknown as Record<string, unknown>)[name] = function (this: Ctx, ...args: A) {
+      let color: string | null = null;
+      try {
+        if (active(this)) color = pick(this, args);
+      } catch {
+        color = null;
+      }
+      if (color === null) return original.apply(this, args);
+      const before = this[prop];
+      this[prop] = color;
+      try {
+        return original.apply(this, args);
+      } finally {
+        this[prop] = before;
+      }
+    };
+  };
+
+  // Look just inside the text's start, above the baseline.
+  type TextArgs = [text: string, x: number, y: number, maxWidth?: number];
+  wrap<TextArgs>('fillText', 'fillStyle', (c, [, x, y]) => ink(c, c.fillStyle, x + 1, y - 2));
+  wrap<TextArgs>('strokeText', 'strokeStyle', (c, [, x, y]) => ink(c, c.strokeStyle, x + 1, y - 2));
+
+  type RectArgs = [x: number, y: number, w: number, h: number];
+  wrap<RectArgs>('fillRect', 'fillStyle', (c, [x, y, w, h]) =>
+    Math.min(Math.abs(w), Math.abs(h)) <= LINE_THICKNESS
+      ? ink(c, c.fillStyle, x + w / 2, y + h / 2)
+      : background(c, x, y, w, h),
+  );
+  wrap<RectArgs>('strokeRect', 'strokeStyle', (c, [x, y]) => ink(c, c.strokeStyle, x, y));
+
+  const atPath = (c: Ctx, style: unknown) => ink(c, style, ...(pathStart.get(c) ?? [0, 0]));
+  wrap('stroke', 'strokeStyle', (c) => atPath(c, c.strokeStyle));
+  wrap('fill', 'fillStyle', (c) => atPath(c, c.fillStyle));
+
+  /** Runs `see` before a method that needs no recoloring. */
+  const observe = <A extends unknown[]>(name: keyof Ctx, see: (ctx: Ctx, args: A) => void) => {
+    const original = proto[name] as (...args: A) => unknown;
+    (proto as unknown as Record<string, unknown>)[name] = function (this: Ctx, ...args: A) {
+      try {
+        if (active(this)) see(this, args);
+      } catch {
+        // Never let bookkeeping stop Docs from drawing.
+      }
+      return original.apply(this, args);
+    };
+  };
+  observe<[number, number]>('moveTo', (c, [x, y]) => pathStart.set(c, [x, y]));
+  observe<RectArgs>('rect', (c, [x, y]) => pathStart.set(c, [x, y]));
+  observe<RectArgs>('clearRect', (c, [x, y, w, h]) => dropCovered(c, box(c, x, y, w, h)));
+
+  return {
+    setTheme(next) {
+      theme = next;
+      cache = new Map();
+      // The browser's own signal that a canvas lost its drawing. Docs answers
+      // by painting every page again, now through the new theme.
+      for (const canvas of document.querySelectorAll(`canvas.${TILE_CLASS}`)) {
+        canvas.dispatchEvent(new Event('contextlost'));
+        canvas.dispatchEvent(new Event('contextrestored'));
+      }
+    },
+  };
+}

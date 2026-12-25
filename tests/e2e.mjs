@@ -1,0 +1,103 @@
+// Loads the built extension in Chromium on a stand-in served at
+// docs.google.com (nothing reaches Google). The stand-in draws the way Docs
+// was seen to draw in December 2026: same calls, same order, a repaint when
+// the canvas reports 'contextrestored', and partial repaints while typing.
+import { launch } from './chromium.mjs';
+
+const pageHtml = `<!DOCTYPE html><body style="margin:0">
+<div class="kix-cursor"><div class="kix-cursor-caret" style="border-left:2px solid #000;height:20px"></div></div>
+<canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><canvas id="other" width="10" height="10"></canvas>
+<script>
+const tile = document.querySelector('.kix-canvas-tile-content');
+const c = tile.getContext('2d');
+const img = document.createElement('canvas'); img.width = img.height = 20;
+{ const i = img.getContext('2d'); i.fillStyle = '#00ff00'; i.fillRect(0, 0, 20, 20); }
+window.paints = 0; window.drawn = [];
+const fill = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); if (c.fillStyle !== color) window.leak = c.fillStyle; };
+// A full block is a letter whose pixels are easy to read.
+const text = (color, x, y) => { c.fillStyle = color; c.font = '20px monospace'; c.fillText('\\u2588\\u2588\\u2588', x, y); };
+function paint(typed) {
+  window.paints++;
+  c.save();
+  if (typed) { c.clearRect(0, 100, 400, 40); c.beginPath(); c.rect(0, 100, 400, 40); c.clip(); }
+  else c.clearRect(-1e8, -1e8, 2e8, 2e8);
+  c.translate(-5, -5);
+  fill('#ffffff', 5, 5, 400, 300);
+  fill('#1c4587', 5, 105, 200, 40);
+  if (!typed) { text('#000000', 15, 35); text('#ff9900', 115, 35); text('#ffffff', 215, 35); }
+  text('#ffffff', 15, 130);
+  c.strokeStyle = '#000000'; c.lineWidth = 4; c.beginPath(); c.moveTo(5, 205); c.lineTo(405, 205); c.stroke();
+  if (!typed) { c.drawImage(img, 105, 245); fill('rgba(78, 143, 248, 0.5)', 205, 245, 50, 20); }
+  c.restore();
+}
+tile.addEventListener('contextrestored', () => paint(false));
+window.paint = paint;
+paint(false);
+const o = document.getElementById('other').getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, 10, 10);
+</script></body>`;
+
+const { ctx, openPopup } = await launch();
+await ctx.route('**/*', (r) =>
+  r.request().url().startsWith('https://docs.google.com/')
+    ? r.fulfill({ contentType: 'text/html', body: pageHtml })
+    : r.continue(),
+);
+
+let ok = true;
+const check = (name, got, want) => {
+  const pass = got === want;
+  ok &&= pass;
+  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}: ${got}${pass ? '' : ` (wanted ${want})`}`);
+};
+
+const page = await ctx.newPage();
+await page.goto('https://docs.google.com/document/d/stand-in/edit');
+const pixel = (x, y, sel = '.kix-canvas-tile-content') =>
+  page.$eval(
+    sel,
+    (el, [x, y]) => '#' + [...el.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, '0')).join(''),
+    [x, y],
+  );
+const pageBecomes = async (want) => {
+  for (let i = 0; i < 50 && (await pixel(390, 290)) !== want; i++) await page.waitForTimeout(50);
+  return pixel(390, 290);
+};
+
+console.log('-- default theme (serika dark), draw hook');
+check('page', await pageBecomes('#323437'), '#323437');
+check('black text', await pixel(20, 25), '#d1d0c5');
+check('orange text kept', await pixel(120, 25), '#ff9900');
+check('white on white stays hidden', await pixel(220, 25), '#323437');
+check('dark cell kept', await pixel(190, 110), '#1c4587');
+check('white text on dark cell', await pixel(20, 120), '#d1d0c5');
+check('line', await pixel(300, 200), '#d1d0c5');
+check('image untouched', await pixel(110, 250), '#00ff00');
+check('selection over the theme', await pixel(220, 250), '#406297');
+check('other canvases untouched', await pixel(5, 5, '#other'), '#ffffff');
+check("Docs' own color state untouched", await page.evaluate(() => window.leak ?? 'none'), 'none');
+const caret = () => page.$eval('.kix-cursor-caret', (e) => getComputedStyle(e).borderLeftColor);
+check('cursor', await caret(), 'rgb(226, 183, 20)');
+
+console.log('-- partial repaints, as while typing');
+await page.evaluate(() => { for (let i = 0; i < 3000; i++) window.paint(true); });
+check('white text on dark cell', await pixel(20, 120), '#d1d0c5');
+check('rest of the page intact', await pixel(20, 25), '#d1d0c5');
+
+console.log('-- switching in the popup');
+const popup = await openPopup();
+await popup.selectOption('#theme', 'serika');
+check('light theme page', await pageBecomes('#e1e1e3'), '#e1e1e3');
+check('light theme text', await pixel(20, 25), '#323437');
+await popup.selectOption('#method', 'off');
+check('off: page', await pageBecomes('#ffffff'), '#ffffff');
+check('off: text', await pixel(20, 25), '#000000');
+check('off: cursor', await caret(), 'rgb(0, 0, 0)');
+await popup.selectOption('#method', 'hook');
+await pageBecomes('#e1e1e3');
+
+console.log('-- reload keeps the theme');
+await page.reload();
+check('page', await pageBecomes('#e1e1e3'), '#e1e1e3');
+
+await ctx.close();
+process.exit(ok ? 0 : 1);

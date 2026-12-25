@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Monkeytype Themes</title>
+    <style>
+      body { width: 220px; margin: 0; padding: 12px; font: 14px system-ui, sans-serif; }
+      label { display: block; margin-bottom: 10px; }
+      select { width: 100%; margin-top: 4px; font: inherit; }
+    </style>
+  </head>
+  <body>
+    <label>Theme <select id="theme"></select></label>
+    <label>
+      Method
+      <select id="method">
+        <option value="hook">Draw hook</option>
+        <option value="filter">Filter (for comparison)</option>
+        <option value="off">Off</option>
+      </select>
+    </label>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

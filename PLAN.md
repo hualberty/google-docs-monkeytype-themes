@@ -1,0 +1,64 @@
+# Plan
+
+Monkeytype's color themes on Google Docs, for Chrome and Firefox.
+
+## How Docs is built
+
+Checked on public Google Docs in December 2026.
+
+| Part | Built with | Themed by |
+|---|---|---|
+| Menus, toolbar, sidebar, comments, page surroundings | HTML | Google's `--gm3-sys-color-*` CSS variables, plus fixes |
+| Typing cursor | HTML (`.kix-cursor-caret`) | CSS |
+| Page, text, highlights, tables, images, selection | Canvas (`.kix-canvas-tile-content`) | The draw hook |
+
+The interface reads about 60 color variables, each with a fallback because
+Docs doesn't set them. Setting them ourselves recolors most of it.
+
+## The canvas: draw hook
+
+Docs paints a page by calling canvas methods: fill the page white, fill the
+highlights and cells, then paint the text. We wrap those methods and swap the
+color during the call.
+
+- **Why not a filter?** A filter only sees finished pixels, so it turns images
+  and colored text into two tones. The hook sees each item separately. Both
+  were built and compared; the hook won and was no slower.
+- **Switching themes:** we send the canvases `contextrestored`, the browser's
+  standard signal that a drawing was lost. Docs answers by repainting. So we
+  never store document text.
+- **Readability needs memory:** white text on a dark cell and white text on the
+  page are the same call. The hook remembers which backgrounds it drew, and
+  checks text against the one underneath.
+- **Privacy:** the hook runs where document text passes through. It must never
+  read, store or send it.
+
+### Color rules (`src/recolor.ts`)
+
+- Black, white and greys follow the theme: black becomes its text color, white
+  its background.
+- Other colors are kept if they are still readable, and otherwise adjusted
+  with their hue kept.
+- Text that was faint or hidden in the original stays that way.
+- Images are never touched.
+- Theme choice is the user's: no themes are hidden or switched automatically.
+
+## Milestones
+
+1. **Canvas proof** (done): hook against filter, three themes, a test popup.
+2. **Interface colors:** toolbar, menus, sidebar, comments, dialogs.
+3. **All themes and the popup:** importer, search and hover preview from
+   Lichess Themes. The filter goes away.
+4. **Effects and edge cases:** animated cursors, a "white behind images" toggle
+   for transparent images with dark lines, printing, zoom, pageless mode.
+5. **Publish:** Firefox first, then Chrome.
+
+## Risks
+
+- **Google changes how Docs draws.** The class name, the draw calls and the
+  repaint signal are all undocumented. If the hook fails, Docs draws normally.
+  `tests/live.mjs` shows whether it still works.
+- **Google ships its own dark mode.** Docs' CSS already has a `docsDarkMode`
+  class.
+- **Naming:** Chrome allows "for Google Docs™" but not Google's trademarks as
+  the name itself. "Monkeytype" in the name needs a clear "unofficial".
