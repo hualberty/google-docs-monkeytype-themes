@@ -12,7 +12,7 @@ mkdirSync(dir, { recursive: true });
 
 const { ctx, openPopup } = await launch();
 const popup = await openPopup();
-await popup.selectOption('#theme', theme);
+await popup.click(`[data-theme="${theme}"]`);
 const page = await ctx.newPage();
 await page.goto(process.env.DOC_URL, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('canvas.kix-canvas-tile-content');

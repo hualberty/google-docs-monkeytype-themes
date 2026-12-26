@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colorDistance, contrast, fromOklab, mixHex, oklab } from '../src/color';
 import { formatPaint, mapBackground, mapInk, mapOverlay, onRamp, parsePaint, wantedContrast } from '../src/recolor';
-import { THEMES } from '../src/theme';
+import { THEMES } from '../src/themes.generated';
 
 const dark = THEMES.serika_dark!;
 const WHITE = '#ffffff';
@@ -72,6 +72,13 @@ it('keeps low-contrast themes colorful and shaded cells visible', () => {
     expect(Math.abs(hue(mapBackground(c, pink)) - hue(c)), c).toBeLessThan(0.3);
   }
   expect(colorDistance(mapBackground('#d9d9d9', pink), pink.bg)).toBeGreaterThan(0.03);
+});
+
+it('keeps highlights visible on a black page', () => {
+  const { matrix } = THEMES;
+  for (const c of ['#ffff00', '#00ff00', '#00ffff', '#ff9900']) {
+    expect(contrast(mapBackground(c, matrix!), matrix!.bg), c).toBeGreaterThanOrEqual(1.25);
+  }
 });
 
 describe('on a dark theme', () => {

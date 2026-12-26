@@ -49,6 +49,8 @@ color during the call.
   its background.
 - Other colors are kept if they are still readable. Otherwise they get lighter
   or darker, whichever keeps more of the color.
+- Highlights keep a minimum distance from the page color, so they don't vanish
+  on black themes, as long as text on them stays readable.
 - Text that was faint or hidden in the original stays that way.
 - Readable means 4.5:1, or the theme's own text contrast if that is lower.
   Themes that are low-contrast by design (e.g. strawberry) stay that way.
@@ -61,8 +63,8 @@ color during the call.
 1. **Canvas proof** (done): hook against filter, three themes, a test popup.
 2. **Interface colors** (done): toolbar, menus, sidebar, comments, dialogs, and
    the selection in the theme's accent.
-3. **All themes and the popup:** importer, search and hover preview from
-   Lichess Themes. The filter goes away.
+3. **All themes and the popup** (done): importer, search and hover preview from
+   Lichess Themes. The filter is gone.
 4. **Effects and edge cases:** animated cursors, a "white behind images" toggle
    for transparent images with dark lines, printing, zoom, pageless mode.
 5. **Publish:** Firefox first, then Chrome.

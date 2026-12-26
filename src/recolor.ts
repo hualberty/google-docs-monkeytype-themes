@@ -73,7 +73,7 @@ export function wantedContrast(theme: Theme): number {
 }
 
 /** How far (OKLab distance) a fill must be from what's around it to be seen. */
-const VISIBLE = 0.03;
+export const VISIBLE = 0.03;
 
 /**
  * `fill`, moved toward `base` until the theme's text is readable on it. If that
@@ -109,6 +109,39 @@ function truest(original: string, a: string, b: string | null): string {
 }
 
 /**
+ * Whether a highlight stands out from the page: as far from it (OKLab distance)
+ * as the original was from white, up to a limit, and brighter or darker, or
+ * clearly another hue. Distance alone isn't enough: near black it overstates
+ * what the eye sees.
+ */
+export function standsOut(fill: string, hex: string, page: string): boolean {
+  const original = colorDistance(hex, '#ffffff');
+  if (colorDistance(fill, page) < Math.min(0.1, original)) return false;
+  const [, a, b] = oklab(fill);
+  const [, pageA, pageB] = oklab(page);
+  return (
+    contrast(fill, page) >= (original < 0.1 ? 1.15 : 1.25) ||
+    Math.hypot(a - pageA, b - pageB) >= 0.1
+  );
+}
+
+/**
+ * Bright highlights map close to the page's color, and on a black page that
+ * hides them. Brings back some of the original color until the highlight
+ * shows, as long as the theme's text stays readable on it.
+ */
+function keepVisible(mapped: string, hex: string, theme: Theme): string {
+  let best = mapped;
+  for (let i = 0; i <= 20; i++) {
+    const c = mixHex(mapped, hex, i / 20);
+    if (contrast(c, theme.text) < wantedContrast(theme)) break;
+    best = c;
+    if (standsOut(c, hex, theme.bg)) break;
+  }
+  return best;
+}
+
+/**
  * A color text sits on: the page, a highlight, a shaded cell. A color that
  * already suits the theme's text is kept. Otherwise it goes on the ramp, and
  * is moved, if needed, until one of the theme's colors can be read on it.
@@ -121,7 +154,8 @@ export function mapBackground(hex: string, theme: Theme): string {
     return ensureContrast(mapped, theme.bg, theme.text, wanted);
   }
   const fill = readableFill(mapped, theme.bg, theme);
-  if (isGrey(hex) || contrast(mapped, theme.text) >= wanted) return fill;
+  if (isGrey(hex)) return fill;
+  if (contrast(mapped, theme.text) >= wanted) return keepVisible(fill, hex, theme);
   return truest(hex, fill, shadeAway(hex, theme.text, wanted));
 }
 

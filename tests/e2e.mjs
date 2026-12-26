@@ -83,7 +83,7 @@ const pageBecomes = async (want) => {
   return pixel(390, 290);
 };
 
-console.log('-- default theme (serika dark), draw hook');
+console.log('-- default theme (serika dark)');
 check('page', await pageBecomes('#323437'), '#323437');
 check('black text', await pixel(20, 25), '#d1d0c5');
 check('orange text kept', await pixel(120, 25), '#ff9900');
@@ -124,10 +124,10 @@ check('rest of the page intact', await pixel(20, 25), '#d1d0c5');
 
 console.log('-- switching in the popup');
 const popup = await openPopup();
-await popup.selectOption('#theme', 'serika');
+await popup.click('[data-theme="serika"]');
 check('light theme page', await pageBecomes('#e1e1e3'), '#e1e1e3');
 check('light theme text', await pixel(20, 25), '#323437');
-await popup.selectOption('#method', 'off');
+await popup.uncheck('#enabled');
 check('off: page', await pageBecomes('#ffffff'), '#ffffff');
 check('off: text', await pixel(20, 25), '#000000');
 check('off: page as SVG', await paper(), 'rgb(28, 69, 135)');
@@ -136,8 +136,37 @@ check('off: share dialog', await share(), 'rgb(255, 255, 255)');
 check('off: menu', await menu(), 'rgb(31, 31, 31) on rgba(255, 255, 255, 0.5)');
 check('off: icon', await iconFilter(), 'none');
 check('off: cursor', await caret(), 'rgb(0, 0, 0)');
-await popup.selectOption('#method', 'hook');
+await popup.check('#enabled');
 await pageBecomes('#e1e1e3');
+
+console.log('-- search in the popup');
+await popup.fill('#search', 'serika_d');
+const shown = await popup.$$eval('.theme', (rs) => rs.filter((r) => r.checkVisibility()).map((r) => r.dataset.theme));
+check('matches', shown.join(), 'serika_dark');
+await popup.press('#search', 'Enter');
+check('Enter picks the first match', await pageBecomes('#323437'), '#323437');
+await popup.fill('#search', '');
+await popup.click('[data-theme="serika"]');
+await pageBecomes('#e1e1e3');
+
+console.log('-- hover preview');
+const hoverPopup = await openPopup();
+await page.bringToFront(); // the popup previews the tab you're looking at
+const row = hoverPopup.locator('[data-theme="dracula"]');
+await row.scrollIntoViewIfNeeded();
+await row.dispatchEvent('mouseover');
+await page.waitForTimeout(200);
+check('nothing before the delay', await pixel(390, 290), '#e1e1e3');
+check('page', await pageBecomes('#282a36'), '#282a36');
+check('menu', await menu(), 'rgb(248, 248, 242) on rgba(40, 42, 54, 0.5)');
+check('share dialog', await share(), 'rgb(40, 42, 54)');
+check('not saved', await popup.evaluate(async () => (await chrome.storage.local.get('themeId')).themeId), 'serika');
+await hoverPopup.dispatchEvent('#themes', 'mouseleave');
+check('leaving the list restores', await pageBecomes('#e1e1e3'), '#e1e1e3');
+await row.dispatchEvent('mouseover');
+await pageBecomes('#282a36');
+await hoverPopup.close();
+check('closing the popup restores', await pageBecomes('#e1e1e3'), '#e1e1e3');
 
 console.log('-- reload keeps the theme');
 await page.reload();

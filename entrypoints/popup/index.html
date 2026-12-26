@@ -3,22 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <title>Monkeytype Themes</title>
-    <style>
-      body { width: 220px; margin: 0; padding: 12px; font: 14px system-ui, sans-serif; }
-      label { display: block; margin-bottom: 10px; }
-      select { width: 100%; margin-top: 4px; font: inherit; }
-    </style>
+    <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <label>Theme <select id="theme"></select></label>
-    <label>
-      Method
-      <select id="method">
-        <option value="hook">Draw hook</option>
-        <option value="filter">Filter (for comparison)</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
+    <header>
+      <h1>Monkeytype Themes</h1>
+      <label class="row">
+        <input type="checkbox" id="enabled" />
+        Enabled
+      </label>
+    </header>
+
+    <input
+      id="search"
+      type="search"
+      placeholder="Search themes"
+      aria-label="Search themes"
+      aria-controls="themes"
+      autocomplete="off"
+    />
+    <div id="themes" role="listbox" aria-label="Themes"></div>
+    <p id="css-note" class="note" hidden>
+      On Monkeytype this theme also has images or effects. Only its colors are used here.
+    </p>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

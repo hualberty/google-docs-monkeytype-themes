@@ -21,12 +21,17 @@ Reload any Google Doc that was already open.
 
 ## Tests
 
-- `npm test`: color rules.
+- `npm test`: color rules, on every theme.
 - `npm run test:e2e`: the built extension in Chromium, on a stand-in page.
   Needs Playwright.
 - `DOC_URL=<public doc> node tests/live.mjs`: screenshots of a real Google Doc.
 - `DOC_URL=<public doc> node tests/audit.mjs`: opens menus and dialogs, and
   lists colors that don't come from the theme.
+
+## Updating the themes
+
+`npm run import-themes` downloads them from the Monkeytype commit pinned in
+`scripts/import-themes.mjs` and writes `src/themes.generated.ts`.
 
 ## Unofficial
 

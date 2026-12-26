@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { colorDistance, contrast } from '../src/color';
 import { ACCENT_CONTRAST, interfaceCss, toRoles } from '../src/interface';
-import { wantedContrast } from '../src/recolor';
-import { THEMES } from '../src/theme';
+import { VISIBLE, wantedContrast } from '../src/recolor';
+import { THEMES } from '../src/themes.generated';
 
 describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
   const roles = toRoles(theme) as Record<string, string>;
@@ -29,7 +29,9 @@ describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
   it('shows what is selected', () => {
     expect(
       colorDistance(roles['primary-container']!, roles['surface-container-low']!),
-    ).toBeGreaterThan(0.03);
+    ).toBeGreaterThanOrEqual(VISIBLE);
+    const wanted = Math.min(wantedContrast(theme), contrast(theme.text, roles['surface-container-low']!));
+    expect(contrast(theme.text, roles['primary-container']!)).toBeGreaterThanOrEqual(wanted * 0.8);
   });
 });
 

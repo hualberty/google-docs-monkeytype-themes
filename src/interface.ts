@@ -4,7 +4,7 @@
  * Google's design system, and mostly leaves them unset, so we set them.
  */
 import { colorDistance, contrast, ensureContrast, mixHex, parseHex } from './color';
-import { READABLE, readableFill, wantedContrast } from './recolor';
+import { READABLE, readableFill, VISIBLE, wantedContrast } from './recolor';
 import type { Theme } from './theme';
 
 /**
@@ -46,8 +46,19 @@ export function interfaceColors(t: Theme) {
   const onSurfaces = (c: string, min: number) => ensureContrast(c, surfaces, t.text, min);
   /** The theme's text or page color, whichever reads better on `c`. */
   const on = (c: string) => (contrast(t.bg, c) >= contrast(t.text, c) ? t.bg : t.text);
-  /** A soft fill of `c`, for selected items. The theme's text goes on it. */
-  const soft = (c: string) => readableFill(mixHex(panel, c, 0.28), panel, t);
+  /**
+   * A soft fill of `c`, for selected items. The theme's text goes on it. If the
+   * two colors are too alike to see, the panel is made darker or lighter instead.
+   */
+  const soft = (c: string) => {
+    const fill = readableFill(mixHex(panel, c, 0.28), panel, t);
+    if (colorDistance(fill, panel) >= VISIBLE) return fill;
+    const wanted = Math.min(wantedContrast(t), contrast(t.text, panel));
+    const shades = [0.04, 0.08, 0.12, 0.16, 0.2, 0.3]
+      .flatMap((amount) => [t.text, '#000000', '#ffffff'].map((to) => mixHex(panel, to, amount)))
+      .filter((s) => colorDistance(s, panel) >= VISIBLE);
+    return shades.find((s) => contrast(t.text, s) >= wanted) ?? shades[0] ?? fill;
+  };
 
   const dim = onSurfaces(mixHex(t.text, t.sub, 0.5), wantedContrast(t));
   const accent = onSurfaces(t.main, Math.min(ACCENT_CONTRAST, wantedContrast(t)));
