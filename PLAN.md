@@ -15,6 +15,9 @@ Checked on public Google Docs in December 2026.
 The interface reads about 60 color variables, each with a fallback because
 Docs doesn't set them. Setting them ourselves recolors most of it.
 
+The Share dialog is a separate page in a frame (`/drivesharing/`), so the
+content script runs there too. It only loads when signed in.
+
 Icons are grey pictures, so an SVG filter keeps their shape and paints them in
 one theme color. Swatches in the color picker, avatars, and other people's
 cursors keep their own colors, because those colors mean something.

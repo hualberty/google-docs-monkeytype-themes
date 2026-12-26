@@ -9,7 +9,7 @@ const pageHtml = `<!DOCTYPE html><body style="margin:0">
 <div class="kix-cursor"><div class="kix-cursor-caret" id="theirs" style="border-left:2px solid #b80672;height:20px"></div></div>
 <p id="menu" style="color:var(--gm3-sys-color-on-surface,#1f1f1f);background:rgba(var(--gm3-sys-color-surface-rgb,255,255,255),.5)">Menu</p>
 <div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
-<canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><canvas id="other" width="10" height="10"></canvas>
+<canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><iframe id="share" src="/drivesharing/driveshare?id=x"></iframe><canvas id="other" width="10" height="10"></canvas>
 <div class="kix-page-paginated"><div class="kix-canvas-tile-content"><svg width="50" height="50"><rect id="paper" width="50" height="50" fill="rgba(255,255,255,1)"></rect></svg></div>
 <div><canvas class="kix-canvas-tile-content" id="clear" width="50" height="50"></canvas></div></div>
 <script>
@@ -50,10 +50,16 @@ paint(false);
 const o = document.getElementById('other').getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, 10, 10);
 </script></body>`;
 
+// The Share dialog, a page of its own in a frame.
+const shareHtml = `<!DOCTYPE html><body style="background:var(--gm3-sys-color-surface,#fff)">Share</body>`;
+
 const { ctx, openPopup } = await launch();
 await ctx.route('**/*', (r) =>
   r.request().url().startsWith('https://docs.google.com/')
-    ? r.fulfill({ contentType: 'text/html', body: pageHtml })
+    ? r.fulfill({
+        contentType: 'text/html',
+        body: r.request().url().includes('/drivesharing/') ? shareHtml : pageHtml,
+      })
     : r.continue(),
 );
 
@@ -97,6 +103,10 @@ check('menu', await menu(), 'rgb(209, 208, 197) on rgba(50, 52, 55, 0.5)');
 const iconFilter = () => page.$eval('.docs-icon-img', (e) => getComputedStyle(e).filter);
 check('icon', await iconFilter(), 'url("#mt-themes-icon")');
 
+const share = () =>
+  page.frames().find((f) => f.url().includes('/drivesharing/')).$eval('body', (e) => getComputedStyle(e).backgroundColor);
+check('share dialog', await share(), 'rgb(50, 52, 55)');
+
 console.log('-- page color drawn as SVG');
 const paper = () => page.$eval('#paper', (e) => getComputedStyle(e).fill);
 check('white page', await paper(), 'rgb(50, 52, 55)');
@@ -122,6 +132,7 @@ check('off: page', await pageBecomes('#ffffff'), '#ffffff');
 check('off: text', await pixel(20, 25), '#000000');
 check('off: page as SVG', await paper(), 'rgb(28, 69, 135)');
 check('off: SVG page not styled', await page.$eval('#paper', (e) => e.style.fill), '');
+check('off: share dialog', await share(), 'rgb(255, 255, 255)');
 check('off: menu', await menu(), 'rgb(31, 31, 31) on rgba(255, 255, 255, 0.5)');
 check('off: icon', await iconFilter(), 'none');
 check('off: cursor', await caret(), 'rgb(0, 0, 0)');
