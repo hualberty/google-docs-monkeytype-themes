@@ -60,6 +60,17 @@ describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
 it('keeps low-contrast themes colorful and shaded cells visible', () => {
   const pink = THEMES.strawberry!;
   expect(mapInk('#0000ff', WHITE, pink.bg, pink)).toBe('#0000ff');
+  // Colors that must change get darker instead of fading to white or pink.
+  const hue = (hex: string) => {
+    const [, a, b] = oklab(hex);
+    return Math.atan2(b, a);
+  };
+  for (const c of ['#ff0000', '#ff9900', '#38761d', '#9900ff']) {
+    expect(Math.abs(hue(mapInk(c, WHITE, pink.bg, pink)) - hue(c)), c).toBeLessThan(0.15);
+  }
+  for (const c of ['#ffff00', '#00ff00', '#00ffff']) {
+    expect(Math.abs(hue(mapBackground(c, pink)) - hue(c)), c).toBeLessThan(0.3);
+  }
   expect(colorDistance(mapBackground('#d9d9d9', pink), pink.bg)).toBeGreaterThan(0.03);
 });
 

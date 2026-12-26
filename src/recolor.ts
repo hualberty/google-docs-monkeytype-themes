@@ -88,6 +88,27 @@ export function readableFill(fill: string, base: string, theme: Theme): string {
 }
 
 /**
+ * `hex`, moved toward black or white, whichever contrasts more with `other`,
+ * until the two have enough contrast. Null if that isn't possible. This keeps
+ * the color, where moving toward the theme's text or page would fade it.
+ */
+function shadeAway(hex: string, other: string, min: number): string | null {
+  const end = contrast('#000000', other) >= contrast('#ffffff', other) ? '#000000' : '#ffffff';
+  const c = ensureContrast(hex, other, end, min);
+  return contrast(c, other) >= min ? c : null;
+}
+
+/** Whichever keeps more of the original color, whatever its brightness. */
+function truest(original: string, a: string, b: string | null): string {
+  const [, oa, ob] = oklab(original);
+  const drift = (hex: string) => {
+    const [, ca, cb] = oklab(hex);
+    return Math.hypot(ca - oa, cb - ob);
+  };
+  return b !== null && drift(b) < drift(a) ? b : a;
+}
+
+/**
  * A color text sits on: the page, a highlight, a shaded cell. A color that
  * already suits the theme's text is kept. Otherwise it goes on the ramp, and
  * is moved, if needed, until one of the theme's colors can be read on it.
@@ -96,9 +117,12 @@ export function mapBackground(hex: string, theme: Theme): string {
   const wanted = wantedContrast(theme);
   if (!isGrey(hex) && contrast(hex, theme.text) >= wanted) return hex;
   const mapped = onRamp(hex, theme);
-  return readableEnd(mapped, theme) === theme.text
-    ? readableFill(mapped, theme.bg, theme)
-    : ensureContrast(mapped, theme.bg, theme.text, wanted);
+  if (readableEnd(mapped, theme) === theme.bg) {
+    return ensureContrast(mapped, theme.bg, theme.text, wanted);
+  }
+  const fill = readableFill(mapped, theme.bg, theme);
+  if (isGrey(hex) || contrast(mapped, theme.text) >= wanted) return fill;
+  return truest(hex, fill, shadeAway(hex, theme.text, wanted));
 }
 
 /**
@@ -116,7 +140,9 @@ export function mapInk(hex: string, from: string, to: string, theme: Theme): str
   if (!isGrey(hex) && readable(hex)) return hex;
   const mapped = onRamp(hex, theme);
   if (readable(mapped)) return mapped;
-  return ensureContrast(mapped, to, readableEnd(to, theme), isGrey(hex) ? original : wanted);
+  const end = readableEnd(to, theme);
+  if (isGrey(hex)) return ensureContrast(mapped, to, end, original);
+  return truest(hex, ensureContrast(mapped, to, end, wanted), shadeAway(hex, to, wanted));
 }
 
 /** The blue Docs paints selected text on, at half strength. */

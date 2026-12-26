@@ -47,8 +47,8 @@ color during the call.
 
 - Black, white and greys follow the theme: black becomes its text color, white
   its background.
-- Other colors are kept if they are still readable, and otherwise adjusted
-  with their hue kept.
+- Other colors are kept if they are still readable. Otherwise they get lighter
+  or darker, whichever keeps more of the color.
 - Text that was faint or hidden in the original stays that way.
 - Readable means 4.5:1, or the theme's own text contrast if that is lower.
   Themes that are low-contrast by design (e.g. strawberry) stay that way.
