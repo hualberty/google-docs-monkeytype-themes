@@ -18,8 +18,9 @@ export default defineConfig({
       browser_specific_settings: {
         gecko: {
           id: 'google-docs-monkeytype-themes@hualberty',
-          // First version that can run a content script in the page's own world.
-          strict_min_version: '128.0',
+          // First version that knows the data collection setting below.
+          strict_min_version: '140.0',
+          // Firefox asks every new add-on to declare what data it collects: none.
           data_collection_permissions: { required: ['none'] },
         },
       },

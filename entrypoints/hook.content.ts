@@ -4,7 +4,7 @@ import { THEME_EVENT, type HookState } from '../src/messages';
 // Runs in the page's own world, before Docs, because only there can we wrap
 // the canvas methods Docs uses. It has no access to extension APIs.
 export default defineContentScript({
-  matches: ['*://docs.google.com/document/*'],
+  matches: ['https://docs.google.com/document/*'],
   runAt: 'document_start',
   world: 'MAIN',
   main() {

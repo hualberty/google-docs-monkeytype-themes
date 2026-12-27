@@ -81,7 +81,8 @@ color during the call.
    Lichess Themes. The filter is gone.
 4. **Effects and edge cases** (done): special cursors (color cycling on six
    themes, a squiggle on chaos theory), the "white behind images" switch, printing, zoom, pageless mode.
-5. **Publish:** Firefox first, then Chrome.
+5. **Publish** (1.0.0 prepared): Firefox first, then Chrome. Steps and text are in
+   `docs/store-listing.md`.
 
 ## Risks
 

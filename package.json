@@ -1,6 +1,6 @@
 {
   "name": "google-docs-monkeytype-themes",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Monkeytype color themes for Google Docs (unofficial)",
   "license": "GPL-3.0-or-later",
@@ -10,6 +10,8 @@
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "wxt build && node tests/e2e.mjs",

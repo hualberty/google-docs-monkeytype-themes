@@ -2,7 +2,9 @@
 
 A browser extension (Chrome and Firefox) that applies
 [Monkeytype](https://github.com/monkeytypegame/monkeytype)'s color themes to
-Google Docs. In development; see [PLAN.md](PLAN.md).
+Google Docs. See [PLAN.md](PLAN.md) for how it works.
+
+![A document in serika dark](assets/screenshots/1-serika-dark.png)
 
 ## Try it
 
@@ -32,6 +34,19 @@ Reload any Google Doc that was already open.
 
 `npm run import-themes` downloads them from the Monkeytype commit pinned in
 `scripts/import-themes.mjs` and writes `src/themes.generated.ts`.
+
+## Packaging for the stores
+
+```
+npm run zip            # .output/...-chrome.zip
+npm run zip:firefox    # .output/...-firefox.zip, plus -sources.zip for Mozilla's review
+```
+
+Bump `version` in `package.json` before every upload. Icons come from
+`assets/icon.svg` (`node scripts/render-icons.mjs`) and the promo tile from
+`node scripts/render-promo.mjs`. Listing text is in
+[docs/store-listing.md](docs/store-listing.md), and the privacy policy is
+[PRIVACY.md](PRIVACY.md).
 
 ## Unofficial
 

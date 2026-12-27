@@ -7,7 +7,7 @@ import { THEMES } from '../src/themes.generated';
 // Reads the settings and passes the theme to the page.
 export default defineContentScript({
   // The Share dialog is a page of its own, shown in a frame inside Docs.
-  matches: ['*://docs.google.com/document/*', '*://docs.google.com/*drivesharing/*'],
+  matches: ['https://docs.google.com/document/*', 'https://docs.google.com/*drivesharing/*'],
   allFrames: true,
   runAt: 'document_start',
   async main() {
