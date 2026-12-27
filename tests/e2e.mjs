@@ -8,6 +8,7 @@ const pageHtml = `<!DOCTYPE html><body style="margin:0">
 <div class="kix-cursor"><div class="kix-cursor-caret" id="kix-current-user-cursor-caret" style="border-left:2px solid #000;height:20px"></div></div>
 <div class="kix-cursor"><div class="kix-cursor-caret" id="theirs" style="border-left:2px solid #b80672;height:20px"></div></div>
 <p id="menu" style="color:var(--gm3-sys-color-on-surface,#1f1f1f);background:rgba(var(--gm3-sys-color-surface-rgb,255,255,255),.5)">Menu</p>
+<div class="docs-homescreen-grid-item-thumbnail" id="thumb" style="width:30px;height:20px;background:linear-gradient(90deg,#fff 50%,#000 50%)"></div>
 <span class="docs-title-input-label-inner" id="title">Title</span>
 <div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
 <canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><iframe id="share" src="/drivesharing/driveshare?id=x"></iframe><canvas id="other" width="10" height="10"></canvas>
@@ -238,6 +239,30 @@ await page.waitForFunction(() => !document.getElementById('mt-themes-style').tex
 check('switched off', await caret(), await popup.evaluate(() => getComputedStyle(document.querySelector('[data-theme="fire"] .dots span')).backgroundColor));
 await popup.click('[data-theme="serika"]');
 await pageBecomes('#e1e1e3');
+
+console.log('-- homepage previews');
+/** The colors the preview really shows, white part then black part. */
+const preview = async () => {
+  const png = (await page.locator('#thumb').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const k = Object.assign(document.createElement('canvas'), { width: 30, height: 20 }).getContext('2d');
+    k.drawImage(image, 0, 0);
+    return [5, 25].map((x) => [...k.getImageData(x, 10, 1, 1).data.slice(0, 3)].join()).join(' | ');
+  }, png);
+};
+await popup.click('[data-theme="serika_dark"]');
+await pageBecomes('#323437');
+check('white becomes page, black becomes text', await preview(), '50,52,55 | 209,208,197');
+await popup.uncheck('#home-previews');
+await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('homescreen'));
+check('switched off', await preview(), '255,255,255 | 0,0,0');
+await popup.check('#home-previews');
+await popup.click('[data-theme="serika"]');
+await pageBecomes('#e1e1e3');
+check('light theme', await preview(), '225,225,227 | 50,52,55');
 
 console.log('-- title effect and notebook lines');
 const styled = (text) => page.waitForFunction((x) => document.getElementById('mt-themes-style').textContent.includes(x), text);

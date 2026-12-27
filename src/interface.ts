@@ -126,11 +126,37 @@ function iconFilters(t: Theme): string {
 
 const WHITE_FILTER = 'mt-themes-white';
 
-/** The SVG filters that interfaceCss refers to. */
+const PREVIEW_FILTER = 'mt-themes-preview';
+/** How much of a preview's color to keep, beyond light and dark. */
+const PREVIEW_CHROMA = 0.75;
+
+/**
+ * Document previews on the Docs homepage are finished pictures, so the hook
+ * can't recolor them. This filter turns their white into the page color and
+ * their black into the text color. It can't tell photos from text: on dark
+ * themes, photos in previews look like negatives.
+ */
+function previewFilter(t: Theme): string {
+  const luma = [0.2126, 0.7152, 0.0722];
+  const bg = parseHex(t.bg);
+  const rows = parseHex(t.text).map((ink, c) => {
+    const text = ink / 255;
+    const range = bg[c]! / 255 - text - PREVIEW_CHROMA;
+    const row = luma.map((l, i) => l * range + (i === c ? PREVIEW_CHROMA : 0));
+    return [...row, 0, text].map((n) => Number(n.toFixed(4))).join(' ');
+  });
+  return `<filter id="${PREVIEW_FILTER}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix values="${rows.join(' ')} 0 0 0 1 0"/></filter>`;
+}
+
+/** Recent documents, and the "new document" tile and templates. */
+export const homePreviewsCss = `.docs-homescreen-grid-item-thumbnail,
+.docs-homescreen-templates-templateview-preview img { filter: url(#${PREVIEW_FILTER}); }`;
+
+/** The SVG filters that the CSS refers to. */
 export function svgFilters(t: Theme): string {
   // White behind an image that Docs draws as SVG (see PAPER_RECT in hook.ts).
   const white = `<filter id="${WHITE_FILTER}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="#ffffff"/><feComposite in="SourceGraphic" operator="over"/></filter>`;
-  return iconFilters(t) + white;
+  return iconFilters(t) + previewFilter(t) + white;
 }
 
 /** Your own cursor only: other people's keep their colors. */

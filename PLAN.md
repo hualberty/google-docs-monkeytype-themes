@@ -51,6 +51,9 @@ color during the call.
 - **Notebook lines** (dark note, on by default) are a CSS layer over the page
   that only lightens, so light text covers the lines. They can't line up with
   text, since Docs' line heights vary.
+- **Homepage previews** (a switch, on by default) are pictures made by Google. A
+  color filter maps white to the page color and black to the text color. Photos
+  inside them look like negatives on dark themes.
 - **Privacy:** the hook runs where document text passes through. It must never
   read, store or send it.
 
