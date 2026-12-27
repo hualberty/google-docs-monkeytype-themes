@@ -8,17 +8,17 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const enabled = $<HTMLInputElement>('enabled');
 const search = $<HTMLInputElement>('search');
 const list = $<HTMLDivElement>('themes');
-const animateRow = $<HTMLLabelElement>('animate-row');
-const animateCursor = $<HTMLInputElement>('animate-cursor');
+const specialRow = $<HTMLLabelElement>('special-row');
+const specialCursor = $<HTMLInputElement>('special-cursor');
 const whiteImages = $<HTMLInputElement>('white-images');
 const cssNote = $<HTMLParagraphElement>('css-note');
 
 // Read the settings before building the list. Otherwise it could scroll to the
 // saved theme just as someone clicks a row.
-const [on, savedId, animate, white] = await Promise.all([
+const [on, savedId, special, white] = await Promise.all([
   settings.enabled.getValue(),
   settings.themeId.getValue(),
-  settings.animateCursor.getValue(),
+  settings.specialCursor.getValue(),
   settings.whiteImages.getValue(),
 ]);
 
@@ -75,7 +75,7 @@ list.append(empty);
 /** Updates everything in the popup that depends on the selected theme. */
 function showDetails(t: Theme) {
   cssNote.hidden = !t.hasCss;
-  animateRow.hidden = !t.caretAnimation; // only a few themes have one
+  specialRow.hidden = !t.caretAnimation && !t.caretSquiggle; // only a few themes have one
   paintPopup(t);
 }
 
@@ -158,12 +158,12 @@ enabled.checked = on;
 selected = THEMES[savedId] ? savedId : settings.themeId.fallback;
 rows.get(selected)!.setAttribute('aria-selected', 'true');
 showDetails(THEMES[selected]!);
-animateCursor.checked = animate;
+specialCursor.checked = special;
 whiteImages.checked = white;
 rows.get(selected)!.scrollIntoView({ block: 'center' });
 
-animateCursor.addEventListener('change', () =>
-  settings.animateCursor.setValue(animateCursor.checked),
+specialCursor.addEventListener('change', () =>
+  settings.specialCursor.setValue(specialCursor.checked),
 );
 whiteImages.addEventListener('change', () => settings.whiteImages.setValue(whiteImages.checked));
 enabled.addEventListener('change', () => settings.enabled.setValue(enabled.checked));

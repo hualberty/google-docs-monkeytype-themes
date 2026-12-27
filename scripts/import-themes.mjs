@@ -9,8 +9,8 @@
 // check the diff of src/themes.generated.ts.
 //
 // Colors are normalized to #rrggbb: short forms are expanded, and colors with
-// transparency are blended over the theme's background. Cursor animations come
-// from the themes' own CSS files.
+// transparency are blended over the theme's background. Special cursors (color
+// cycling, or a squiggle) come from the themes' own CSS files.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const MONKEYTYPE_COMMIT = 'c42c0311532b84fa892cc46b72fab4a700f3dc13';
@@ -78,6 +78,12 @@ function caretAnimation(css) {
   if (!steps.length) throw new Error(`no colors found in @keyframes ${name}`);
   return { seconds: Number(seconds), steps };
 }
+/** Whether the theme's cursor is a picture. The only one so far is a squiggle. */
+function caretSquiggle(css) {
+  const picture = css.match(/\[data-ui-element="caret"\]\s*\{[^{}]*url\("([^"]+)"\)/)?.[1];
+  if (picture && !picture.includes('/chaos_theory/')) throw new Error(`new cursor picture: ${picture}`);
+  return Boolean(picture);
+}
 function cssToHex(color) {
   if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
   const [h, s, l] = color.match(/^hsl\((\d+), (\d+)%, (\d+)%\)$/)?.slice(1).map(Number) ?? [];
@@ -112,8 +118,10 @@ if (src === DEFAULT_SOURCE) {
       if (!theme.hasCss) return;
       const res = await fetch(`${CSS_SOURCE}/${name}.css`);
       if (!res.ok) throw new Error(`${name}.css: HTTP ${res.status}`);
-      const animation = caretAnimation((await res.text()).replace(/\/\*[\s\S]*?\*\//g, ''));
+      const css = (await res.text()).replace(/\/\*[\s\S]*?\*\//g, '');
+      const animation = caretAnimation(css);
       if (animation) theme.caretAnimation = animation;
+      if (caretSquiggle(css)) theme.caretSquiggle = true;
     }),
   );
 }

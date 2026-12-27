@@ -213,9 +213,9 @@ check('page around it', await pixel(348, 250), '#e1e1e3');
 check('SVG image', await svgImage(), '255,255,255');
 await popup.uncheck('#white-images');
 
-console.log('-- animated cursor');
+console.log('-- special cursors');
 const caretAnimation = () => page.$eval('#kix-current-user-cursor-caret', (e) => getComputedStyle(e).animationName);
-check('serika has none', await popup.isVisible('#animate-row'), false);
+check('serika has none', await popup.isVisible('#special-row'), false);
 await popup.click('[data-theme="fire"]');
 await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('@keyframes'));
 check('fire', await caretAnimation(), 'mt-themes-caret');
@@ -225,7 +225,14 @@ check('color moves', (await caret()) !== first && first !== 'rgb(0, 0, 0)', true
 await page.emulateMedia({ reducedMotion: 'reduce' });
 check('reduced motion: still', await caretAnimation(), 'none');
 await page.emulateMedia({ reducedMotion: null });
-await popup.uncheck('#animate-cursor');
+await popup.click('[data-theme="chaos_theory"]');
+await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('data:image'));
+check('chaos theory: switch shown', await popup.isVisible('#special-row'), true);
+check('chaos theory: squiggle', await page.$eval('#kix-current-user-cursor-caret', (e) => getComputedStyle(e, '::after').backgroundImage.startsWith('url("data:image/svg')), true);
+check('chaos theory: plain line hidden', await caret(), 'rgba(0, 0, 0, 0)');
+await popup.click('[data-theme="fire"]');
+await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('@keyframes'));
+await popup.uncheck('#special-cursor');
 await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('@keyframes'));
 check('switched off', await caret(), await popup.evaluate(() => getComputedStyle(document.querySelector('[data-theme="fire"] .dots span')).backgroundColor));
 await popup.click('[data-theme="serika"]');

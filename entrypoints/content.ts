@@ -19,10 +19,10 @@ export default defineContentScript({
     let previewId: string | null = null;
 
     const load = async () => {
-      const [on, id, animateCursor, whiteImages] = await Promise.all([
+      const [on, id, specialCursor, whiteImages] = await Promise.all([
         settings.enabled.getValue(),
         settings.themeId.getValue(),
-        settings.animateCursor.getValue(),
+        settings.specialCursor.getValue(),
         settings.whiteImages.getValue(),
       ]);
       const chosen = THEMES[previewId ?? id] ?? THEMES[settings.themeId.fallback]!;
@@ -35,7 +35,7 @@ export default defineContentScript({
       svg.replaceChildren(
         ...[...parsed.documentElement.children].map((el) => document.importNode(el, true)),
       );
-      style.textContent = theme ? interfaceCss(theme, { animateCursor, whiteImages }) : '';
+      style.textContent = theme ? interfaceCss(theme, { specialCursor, whiteImages }) : '';
       if (!style.isConnected) document.documentElement.append(style, svg);
 
       const state: HookState = { theme, whiteImages };
@@ -59,7 +59,7 @@ export default defineContentScript({
     await load();
     settings.themeId.watch(load);
     settings.enabled.watch(load);
-    settings.animateCursor.watch(load);
+    settings.specialCursor.watch(load);
     settings.whiteImages.watch(load);
   },
 });

@@ -262,7 +262,8 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#1e1d2f",
     "text": "#dde5ed",
     "error": "#fd77d7",
-    "hasCss": true
+    "hasCss": true,
+    "caretSquiggle": true
   },
   "cheesecake": {
     "bg": "#fdf0d5",

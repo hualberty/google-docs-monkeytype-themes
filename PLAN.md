@@ -71,8 +71,8 @@ color during the call.
    the selection in the theme's accent.
 3. **All themes and the popup** (done): importer, search and hover preview from
    Lichess Themes. The filter is gone.
-4. **Effects and edge cases** (done): animated cursors on the six themes that
-   have them, the "white behind images" switch, printing, zoom, pageless mode.
+4. **Effects and edge cases** (done): special cursors (color cycling on six
+   themes, a squiggle on chaos theory), the "white behind images" switch, printing, zoom, pageless mode.
 5. **Publish:** Firefox first, then Chrome.
 
 ## Risks

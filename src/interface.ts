@@ -136,9 +136,19 @@ export function svgFilters(t: Theme): string {
 /** Your own cursor only: other people's keep their colors. */
 const CARET = '#kix-current-user-cursor-caret';
 
-function caretCss(t: Theme, animate: boolean): string {
+function caretCss(t: Theme, special: boolean): string {
   const still = `${CARET} { border-color: ${t.caret} !important; }`;
-  if (!animate || !t.caretAnimation) return still;
+  if (special && t.caretSquiggle) {
+    // Monkeytype uses a detailed picture, which is a faint smudge at the size of
+    // normal document text. This keeps its color and zigzag, with thicker lines.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 17" preserveAspectRatio="none"><path d="M3 0V5H1V8H5V11H3V17" fill="none" stroke="${t.main}" stroke-width="2"/></svg>`;
+    return `${CARET} { border-color: transparent !important; }
+${CARET}::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -4px; width: 6px;
+  background: url("data:image/svg+xml,${encodeURIComponent(svg)}") center / 100% 100% no-repeat;
+}`;
+  }
+  if (!special || !t.caretAnimation) return still;
   const steps = t.caretAnimation.steps.map(([at, hex]) => `${at}% { border-color: ${hex}; }`);
   // `!important` beats animations, so the still color can't apply alongside.
   // Docs' own blinking runs on the parent element, so it goes on as usual.
@@ -151,7 +161,7 @@ function caretCss(t: Theme, animate: boolean): string {
 }
 
 export interface InterfaceOptions {
-  animateCursor: boolean;
+  specialCursor: boolean;
   whiteImages: boolean;
 }
 
@@ -172,7 +182,7 @@ export function interfaceCss(t: Theme, options: InterfaceOptions): string {
 ${PAGELESS} { background-color: var(${PAPER_VAR}, ${t.bg}) !important; }
 /* Menus share the page's color, so give them an edge. */
 .goog-menu { outline: 1px solid ${roles['outline-variant']}; }
-${caretCss(t, options.animateCursor)}
+${caretCss(t, options.specialCursor)}
 /* The selected tab's comment count sits on a bubble in the on-primary color. */
 .chapter-item-label-and-buttons-container-selected .chapterDocoIndicatorViewText {
   color: ${roles.primary} !important;
