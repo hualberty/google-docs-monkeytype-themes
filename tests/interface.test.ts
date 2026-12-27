@@ -36,8 +36,20 @@ describe.each(Object.entries(THEMES))('%s', (_id, theme) => {
 });
 
 it('sets every color in both forms Docs reads', () => {
-  const css = interfaceCss(THEMES.serika_dark!);
+  const css = interfaceCss(THEMES.serika_dark!, { animateCursor: true, whiteImages: false });
   expect(css).toContain('--gm3-sys-color-surface: #323437 !important;');
   expect(css).toContain('--gm3-sys-color-surface-rgb: 50,52,55 !important;');
   expect(css).not.toContain('undefined');
+});
+
+it('animates the cursor only on themes that do, and only when asked', () => {
+  const css = (id: string, animateCursor: boolean) =>
+    interfaceCss(THEMES[id]!, { animateCursor, whiteImages: false });
+  expect(Object.keys(THEMES).filter((id) => THEMES[id]!.caretAnimation).sort()).toEqual([
+    'aurora', 'fire', 'grape', 'phantom', 'rgb', 'trance',
+  ]);
+  expect(css('fire', true)).toContain('0% { border-color: #b31313; }');
+  expect(css('rgb', true)).toContain('animation: mt-themes-caret 5s');
+  expect(css('fire', false)).not.toContain('@keyframes');
+  expect(css('serika_dark', true)).not.toContain('@keyframes');
 });

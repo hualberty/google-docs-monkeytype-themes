@@ -9,11 +9,14 @@
 // check the diff of src/themes.generated.ts.
 //
 // Colors are normalized to #rrggbb: short forms are expanded, and colors with
-// transparency are blended over the theme's background.
+// transparency are blended over the theme's background. Cursor animations come
+// from the themes' own CSS files.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const MONKEYTYPE_COMMIT = 'c42c0311532b84fa892cc46b72fab4a700f3dc13';
 const DEFAULT_SOURCE = `https://raw.githubusercontent.com/monkeytypegame/monkeytype/${MONKEYTYPE_COMMIT}/frontend/src/ts/constants/themes.ts`;
+
+const CSS_SOURCE = `https://raw.githubusercontent.com/monkeytypegame/monkeytype/${MONKEYTYPE_COMMIT}/frontend/static/themes`;
 
 const args = process.argv.slice(2);
 let src = DEFAULT_SOURCE;
@@ -57,6 +60,36 @@ function normalize(hex, bgHex) {
   return '#' + fg.map((c, i) => Math.round(c * a + bg[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Some themes cycle the cursor through colors, in their own CSS file. Returns
+ * that as { seconds, steps }, or undefined. Anything else in the file is skipped.
+ */
+function caretAnimation(css) {
+  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
+    ([, selector, body]) => /\[data-ui-element="caret"\]\s*(,|$)/.test(selector) && /animation:/.test(body),
+  );
+  const [, name, seconds] = rule?.[2].match(/animation:\s*([\w-]+)\s+([\d.]+)s/) ?? [];
+  if (!name) return undefined;
+  const frames = css.match(new RegExp(`@keyframes ${name}\\s*\\{((?:[^{}]*\\{[^{}]*\\})*)`))[1];
+  const steps = [...frames.matchAll(/([\d.]+)%\s*\{\s*background:\s*([^;]+);/g)].map(([, at, color]) => [
+    Number(at),
+    cssToHex(color),
+  ]);
+  if (!steps.length) throw new Error(`no colors found in @keyframes ${name}`);
+  return { seconds: Number(seconds), steps };
+}
+function cssToHex(color) {
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
+  const [h, s, l] = color.match(/^hsl\((\d+), (\d+)%, (\d+)%\)$/)?.slice(1).map(Number) ?? [];
+  if (h === undefined) throw new Error(`can't read color ${color}`);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return '#' + [f(0), f(8), f(4)].map((c) => c.toString(16).padStart(2, '0')).join('');
+}
+
 const names = only.length ? only : Object.keys(themes);
 const out = {};
 for (const name of names) {
@@ -72,6 +105,17 @@ for (const name of names) {
   for (const k of KEYS.slice(1)) theme[k] = normalize(t[k], bg);
   if (t.hasCss) theme.hasCss = true;
   out[name] = theme;
+}
+if (src === DEFAULT_SOURCE) {
+  await Promise.all(
+    Object.entries(out).map(async ([name, theme]) => {
+      if (!theme.hasCss) return;
+      const res = await fetch(`${CSS_SOURCE}/${name}.css`);
+      if (!res.ok) throw new Error(`${name}.css: HTTP ${res.status}`);
+      const animation = caretAnimation((await res.text()).replace(/\/\*[\s\S]*?\*\//g, ''));
+      if (animation) theme.caretAnimation = animation;
+    }),
+  );
 }
 
 const sourceNote = src === DEFAULT_SOURCE ? `commit ${MONKEYTYPE_COMMIT}` : 'a local file';

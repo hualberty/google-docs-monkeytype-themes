@@ -1,5 +1,5 @@
-import { iconFilters, interfaceCss } from '../src/interface';
-import { PREVIEW_PORT, THEME_EVENT, type PreviewMessage } from '../src/messages';
+import { interfaceCss, svgFilters } from '../src/interface';
+import { PREVIEW_PORT, THEME_EVENT, type HookState, type PreviewMessage } from '../src/messages';
 import * as settings from '../src/settings';
 import { THEMES } from '../src/themes.generated';
 
@@ -19,24 +19,27 @@ export default defineContentScript({
     let previewId: string | null = null;
 
     const load = async () => {
-      const [on, id] = await Promise.all([
+      const [on, id, animateCursor, whiteImages] = await Promise.all([
         settings.enabled.getValue(),
         settings.themeId.getValue(),
+        settings.animateCursor.getValue(),
+        settings.whiteImages.getValue(),
       ]);
       const chosen = THEMES[previewId ?? id] ?? THEMES[settings.themeId.fallback]!;
       const theme = on ? chosen : null;
 
       const parsed = new DOMParser().parseFromString(
-        `<svg xmlns="http://www.w3.org/2000/svg">${theme ? iconFilters(theme) : ''}</svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg">${theme ? svgFilters(theme) : ''}</svg>`,
         'image/svg+xml',
       );
       svg.replaceChildren(
         ...[...parsed.documentElement.children].map((el) => document.importNode(el, true)),
       );
-      style.textContent = theme ? interfaceCss(theme) : '';
+      style.textContent = theme ? interfaceCss(theme, { animateCursor, whiteImages }) : '';
       if (!style.isConnected) document.documentElement.append(style, svg);
 
-      document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: JSON.stringify(theme) }));
+      const state: HookState = { theme, whiteImages };
+      document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: JSON.stringify(state) }));
     };
 
     // Closing the popup closes the port, so the saved theme always comes back.
@@ -56,5 +59,7 @@ export default defineContentScript({
     await load();
     settings.themeId.watch(load);
     settings.enabled.watch(load);
+    settings.animateCursor.watch(load);
+    settings.whiteImages.watch(load);
   },
 });

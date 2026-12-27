@@ -37,9 +37,15 @@ color during the call.
 - **Readability needs memory:** white text on a dark cell and white text on the
   page are the same call. The hook remembers which backgrounds it drew, and
   checks text against the one underneath.
-- **Two ways to draw the page:** in Firefox, Docs sometimes makes the page's
-  color an SVG shape behind a see-through canvas. The hook recolors that shape
-  too. Check Firefox several times, since the mode varies between loads.
+- **Three ways to draw the page:** usually as a rectangle on the canvas. In
+  Firefox it is sometimes an SVG shape behind a see-through canvas; check
+  Firefox several times, since the mode varies between loads. In pageless mode
+  it is the CSS background of the editor. The hook recolors all three.
+- **Printing** uses other canvases, without the page class, so the hook leaves
+  them alone and printed pages keep the document's own colors.
+- **White behind images** (a switch, off by default): paints white just before
+  an image is drawn, for transparent images with dark lines. Images under 32
+  pixels are icons and are skipped.
 - **Privacy:** the hook runs where document text passes through. It must never
   read, store or send it.
 
@@ -55,7 +61,7 @@ color during the call.
 - Readable means 4.5:1, or the theme's own text contrast if that is lower.
   Themes that are low-contrast by design (e.g. strawberry) stay that way.
   Accents need 3:1.
-- Images are never touched.
+- Images are never recolored.
 - Theme choice is the user's: no themes are hidden or switched automatically.
 
 ## Milestones
@@ -65,8 +71,8 @@ color during the call.
    the selection in the theme's accent.
 3. **All themes and the popup** (done): importer, search and hover preview from
    Lichess Themes. The filter is gone.
-4. **Effects and edge cases:** animated cursors, a "white behind images" toggle
-   for transparent images with dark lines, printing, zoom, pageless mode.
+4. **Effects and edge cases** (done): animated cursors on the six themes that
+   have them, the "white behind images" switch, printing, zoom, pageless mode.
 5. **Publish:** Firefox first, then Chrome.
 
 ## Risks

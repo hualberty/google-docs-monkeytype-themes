@@ -8,11 +8,19 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const enabled = $<HTMLInputElement>('enabled');
 const search = $<HTMLInputElement>('search');
 const list = $<HTMLDivElement>('themes');
+const animateRow = $<HTMLLabelElement>('animate-row');
+const animateCursor = $<HTMLInputElement>('animate-cursor');
+const whiteImages = $<HTMLInputElement>('white-images');
 const cssNote = $<HTMLParagraphElement>('css-note');
 
 // Read the settings before building the list. Otherwise it could scroll to the
 // saved theme just as someone clicks a row.
-const [on, savedId] = await Promise.all([settings.enabled.getValue(), settings.themeId.getValue()]);
+const [on, savedId, animate, white] = await Promise.all([
+  settings.enabled.getValue(),
+  settings.themeId.getValue(),
+  settings.animateCursor.getValue(),
+  settings.whiteImages.getValue(),
+]);
 
 const label = (id: string) => id.replaceAll('_', ' ');
 const ids = Object.keys(THEMES).sort((a, b) => a.localeCompare(b));
@@ -64,12 +72,18 @@ empty.textContent = 'No matching themes';
 empty.hidden = true;
 list.append(empty);
 
+/** Updates everything in the popup that depends on the selected theme. */
+function showDetails(t: Theme) {
+  cssNote.hidden = !t.hasCss;
+  animateRow.hidden = !t.caretAnimation; // only a few themes have one
+  paintPopup(t);
+}
+
 function select(id: string) {
   rows.get(selected)?.setAttribute('aria-selected', 'false');
   selected = id;
   rows.get(id)?.setAttribute('aria-selected', 'true');
-  cssNote.hidden = !THEMES[id]?.hasCss;
-  paintPopup(THEMES[id]!);
+  showDetails(THEMES[id]!);
   void settings.themeId.setValue(id);
   clearTimeout(hoverTimer);
   previewing = id; // the page will show it anyway once the setting saves
@@ -143,8 +157,13 @@ list.addEventListener('keydown', (e) => {
 enabled.checked = on;
 selected = THEMES[savedId] ? savedId : settings.themeId.fallback;
 rows.get(selected)!.setAttribute('aria-selected', 'true');
-cssNote.hidden = !THEMES[selected]!.hasCss;
-paintPopup(THEMES[selected]!);
+showDetails(THEMES[selected]!);
+animateCursor.checked = animate;
+whiteImages.checked = white;
 rows.get(selected)!.scrollIntoView({ block: 'center' });
 
+animateCursor.addEventListener('change', () =>
+  settings.animateCursor.setValue(animateCursor.checked),
+);
+whiteImages.addEventListener('change', () => settings.whiteImages.setValue(whiteImages.checked));
 enabled.addEventListener('change', () => settings.enabled.setValue(enabled.checked));

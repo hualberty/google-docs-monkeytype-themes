@@ -8,13 +8,14 @@
  * reads, stores or sends it; the arguments are passed on untouched.
  */
 import { mixHex } from './color';
+import { PAGELESS, PAPER_VAR, TILE_CLASS, type HookState } from './messages';
 import { formatPaint, mapBackground, mapInk, mapOverlay, parsePaint } from './recolor';
 import type { Theme } from './theme';
 
-export const TILE_CLASS = 'kix-canvas-tile-content';
-
 /** Filled rectangles this thin are lines (underlines, rules), not backgrounds. */
 const LINE_THICKNESS = 3;
+/** Smaller images (in document pixels) are icons, such as those in smart chips. */
+export const ICON_SIZE = 32;
 /** Oldest backgrounds are forgotten past this many, so memory stays bounded. */
 const MAX_BACKGROUNDS = 2000;
 
@@ -40,13 +41,15 @@ const PAGE_CLASS = 'kix-page-paginated';
 const PAPER_RECT = `:scope > .${TILE_CLASS}:first-child > svg > rect`;
 
 export interface Hook {
-  /** Changes the theme and has Docs repaint. `null` restores Docs' colors. */
-  setTheme(theme: Theme | null): void;
+  /** Changes the theme or options and has Docs repaint. */
+  update(state: HookState): void;
 }
 
 export function installHook(): Hook {
   const proto = CanvasRenderingContext2D.prototype;
+  const unwrappedFillRect = proto.fillRect;
   let theme: Theme | null = null;
+  let whiteImages = false;
   let cache = new Map<string, string>();
   const backgrounds = new WeakMap<HTMLCanvasElement, Background[]>();
   let papers = new WeakMap<HTMLCanvasElement, { from: string; to: string }>();
@@ -102,15 +105,17 @@ export function installHook(): Hook {
     return paper(ctx);
   };
 
-  /** The page itself: its SVG rectangle if it has one, which we recolor. */
+  /** The page, when Docs draws it as something other than canvas. Recolors it. */
   const paper = (ctx: Ctx): { from: string; to: string } => {
     const known = papers.get(ctx.canvas);
     if (known) return known;
     const rect = ctx.canvas.closest(`.${PAGE_CLASS}`)?.querySelector<SVGElement>(PAPER_RECT);
-    const paint = rect && parsePaint(rect.getAttribute('fill') ?? '');
-    if (!rect || paint?.alpha !== 1) return { from: PAPER, to: theme!.bg };
+    const pageless = rect ? null : ctx.canvas.closest<HTMLElement>(PAGELESS);
+    const paint = parsePaint(rect?.getAttribute('fill') ?? pageless?.style.backgroundColor ?? '');
+    if (paint?.alpha !== 1) return { from: PAPER, to: theme!.bg };
     const found = { from: paint.hex, to: mapBackground(paint.hex, theme!) };
-    rect.style.fill = found.to;
+    if (rect) rect.style.fill = found.to;
+    else pageless!.style.setProperty(PAPER_VAR, found.to);
     papers.set(ctx.canvas, found);
     return found;
   };
@@ -214,14 +219,38 @@ export function installHook(): Hook {
     paper(c);
   });
 
+  const drawImage = proto.drawImage as (...args: unknown[]) => void;
+  /** Paints white where an image is about to go. */
+  const whiteUnder = (ctx: Ctx, args: unknown[]) => {
+    // drawImage(image, [4 numbers for the part to use,] x, y [, width, height])
+    const [x, y, w, h] = (args.length === 9 ? args.slice(5) : args.slice(1)) as number[];
+    if (!w || !h || Math.min(Math.abs(w), Math.abs(h)) < ICON_SIZE) return;
+    const before = ctx.fillStyle;
+    ctx.fillStyle = PAPER;
+    unwrappedFillRect.call(ctx, x!, y!, w, h);
+    ctx.fillStyle = before;
+    // Text drawn on top of the image has to be readable on white.
+    listFor(ctx).push({ ...box(ctx, x!, y!, w, h), from: PAPER, to: PAPER });
+  };
+  proto.drawImage = function (this: Ctx, ...args: unknown[]) {
+    try {
+      if (whiteImages && active(this)) whiteUnder(this, args);
+    } catch {
+      // Never let this stop Docs from drawing.
+    }
+    return drawImage.apply(this, args);
+  };
+
   return {
-    setTheme(next) {
-      theme = next;
+    update(next) {
+      theme = next.theme;
+      whiteImages = next.whiteImages;
       cache = new Map();
       papers = new WeakMap();
       for (const page of document.querySelectorAll(`.${PAGE_CLASS}`)) {
         page.querySelector<SVGElement>(PAPER_RECT)?.style.removeProperty('fill');
       }
+      document.querySelector<HTMLElement>(PAGELESS)?.style.removeProperty(PAPER_VAR);
       // The browser's own signal that a canvas lost its drawing. Docs answers
       // by painting every page again, now through the new theme.
       for (const canvas of document.querySelectorAll(`canvas.${TILE_CLASS}`)) {

@@ -4,6 +4,7 @@
  * Google's design system, and mostly leaves them unset, so we set them.
  */
 import { colorDistance, contrast, ensureContrast, mixHex, parseHex } from './color';
+import { PAGELESS, PAPER_VAR, TILE_CLASS } from './messages';
 import { READABLE, readableFill, VISIBLE, wantedContrast } from './recolor';
 import type { Theme } from './theme';
 
@@ -117,13 +118,44 @@ const ICON_FILTER = 'mt-themes-icon';
  * Icons are grey pictures, so CSS colors can't reach them. This filter keeps an
  * icon's shape and paints it in one color.
  */
-export function iconFilters(t: Theme): string {
+function iconFilters(t: Theme): string {
   const filter = (id: string, color: string) =>
     `<filter id="${id}" color-interpolation-filters="sRGB"><feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
   return filter(ICON_FILTER, interfaceColors(t).dim) + filter(`${ICON_FILTER}-on`, t.text);
 }
 
-export function interfaceCss(t: Theme): string {
+const WHITE_FILTER = 'mt-themes-white';
+
+/** The SVG filters that interfaceCss refers to. */
+export function svgFilters(t: Theme): string {
+  // White behind an image that Docs draws as SVG (see PAPER_RECT in hook.ts).
+  const white = `<filter id="${WHITE_FILTER}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="#ffffff"/><feComposite in="SourceGraphic" operator="over"/></filter>`;
+  return iconFilters(t) + white;
+}
+
+/** Your own cursor only: other people's keep their colors. */
+const CARET = '#kix-current-user-cursor-caret';
+
+function caretCss(t: Theme, animate: boolean): string {
+  const still = `${CARET} { border-color: ${t.caret} !important; }`;
+  if (!animate || !t.caretAnimation) return still;
+  const steps = t.caretAnimation.steps.map(([at, hex]) => `${at}% { border-color: ${hex}; }`);
+  // `!important` beats animations, so the still color can't apply alongside.
+  // Docs' own blinking runs on the parent element, so it goes on as usual.
+  return `
+@media (prefers-reduced-motion: reduce) { ${still} }
+@media (prefers-reduced-motion: no-preference) {
+  ${CARET} { animation: mt-themes-caret ${t.caretAnimation.seconds}s linear infinite; }
+}
+@keyframes mt-themes-caret { ${steps.join(' ')} }`;
+}
+
+export interface InterfaceOptions {
+  animateCursor: boolean;
+  whiteImages: boolean;
+}
+
+export function interfaceCss(t: Theme, options: InterfaceOptions): string {
   const roles = toRoles(t);
   const vars = Object.entries(roles).flatMap(([role, hex]) => [
     `--gm3-sys-color-${role}: ${hex} !important;`,
@@ -137,11 +169,15 @@ export function interfaceCss(t: Theme): string {
 .goog-toolbar-button-checked .docs-icon-img:not(.docs-icon-masked-image) {
   filter: url(#${ICON_FILTER}-on) !important;
 }
+${PAGELESS} { background-color: var(${PAPER_VAR}, ${t.bg}) !important; }
 /* Menus share the page's color, so give them an edge. */
 .goog-menu { outline: 1px solid ${roles['outline-variant']}; }
-/* Only your own cursor: other people's keep their colors. */
-#kix-current-user-cursor-caret { border-color: ${t.caret} !important; }
-/* Their name tags are filled with those colors, chosen for white text. */
+${caretCss(t, options.animateCursor)}
+/* The selected tab's comment count sits on a bubble in the on-primary color. */
+.chapter-item-label-and-buttons-container-selected .chapterDocoIndicatorViewText {
+  color: ${roles.primary} !important;
+}
+/* Other people's name tags are filled with their colors, chosen for white text. */
 .kix-cursor-name { color: #ffffff !important; }
-`;
+${options.whiteImages ? `.kix-page-paginated .${TILE_CLASS} svg image { filter: url(#${WHITE_FILTER}); }\n` : ''}`;
 }

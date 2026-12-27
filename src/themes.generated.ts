@@ -86,7 +86,32 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#000c13",
     "text": "#ffffff",
     "error": "#b94da1",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 5,
+      "steps": [
+        [
+          0,
+          "#009fb4"
+        ],
+        [
+          25,
+          "#00e975"
+        ],
+        [
+          50,
+          "#00ffea"
+        ],
+        [
+          75,
+          "#00e975"
+        ],
+        [
+          100,
+          "#009fb4"
+        ]
+      ]
+    }
   },
   "beach": {
     "bg": "#ffeead",
@@ -498,7 +523,32 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#200a0a",
     "text": "#ffffff",
     "error": "#2f3cb6",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 5,
+      "steps": [
+        [
+          0,
+          "#b31313"
+        ],
+        [
+          25,
+          "#ff9000"
+        ],
+        [
+          50,
+          "#fdda16"
+        ],
+        [
+          75,
+          "#ff9000"
+        ],
+        [
+          100,
+          "#b31313"
+        ]
+      ]
+    }
   },
   "fledgling": {
     "bg": "#3b363f",
@@ -621,7 +671,32 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#1f002d",
     "text": "#ffffff",
     "error": "#ff4081",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 5,
+      "steps": [
+        [
+          0,
+          "#00b8d4"
+        ],
+        [
+          25,
+          "#ffac41"
+        ],
+        [
+          50,
+          "#ffcc80"
+        ],
+        [
+          75,
+          "#ffac41"
+        ],
+        [
+          100,
+          "#00b8d4"
+        ]
+      ]
+    }
   },
   "gruvbox_dark": {
     "bg": "#282828",
@@ -1218,7 +1293,24 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#24283b",
     "text": "#c0caf5",
     "error": "#f7768e",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 3,
+      "steps": [
+        [
+          0,
+          "#7aa2f7"
+        ],
+        [
+          50,
+          "#bb9af7"
+        ],
+        [
+          100,
+          "#7aa2f7"
+        ]
+      ]
+    }
   },
   "pink_lemonade": {
     "bg": "#f6d992",
@@ -1320,7 +1412,36 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#1a1a1a",
     "text": "#eeeeee",
     "error": "#eeeeee",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 5,
+      "steps": [
+        [
+          0,
+          "#4cae4c"
+        ],
+        [
+          20,
+          "#409eb5"
+        ],
+        [
+          40,
+          "#8134f4"
+        ],
+        [
+          60,
+          "#f10e19"
+        ],
+        [
+          80,
+          "#ffc505"
+        ],
+        [
+          100,
+          "#4cae4c"
+        ]
+      ]
+    }
   },
   "rose_pine": {
     "bg": "#1f1d27",
@@ -1647,7 +1768,24 @@ export const THEMES: Record<string, Theme> = {
     "subAlt": "#18214c",
     "text": "#ffffff",
     "error": "#02d3b0",
-    "hasCss": true
+    "hasCss": true,
+    "caretAnimation": {
+      "seconds": 5,
+      "steps": [
+        [
+          0,
+          "#e51376"
+        ],
+        [
+          50,
+          "#0e77ee"
+        ],
+        [
+          100,
+          "#e51376"
+        ]
+      ]
+    }
   },
   "tron_orange": {
     "bg": "#0d1c1c",

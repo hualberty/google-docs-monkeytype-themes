@@ -9,4 +9,10 @@ export interface Theme {
   error: string;
   /** Monkeytype adds custom CSS (images, effects) that we don't reproduce. */
   hasCss?: boolean;
+  /** For themes whose cursor cycles through colors on Monkeytype. */
+  caretAnimation?: {
+    seconds: number;
+    /** [percent of the cycle, color] */
+    steps: [number, string][];
+  };
 }

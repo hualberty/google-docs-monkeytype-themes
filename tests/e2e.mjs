@@ -11,8 +11,18 @@ const pageHtml = `<!DOCTYPE html><body style="margin:0">
 <div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
 <canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><iframe id="share" src="/drivesharing/driveshare?id=x"></iframe><canvas id="other" width="10" height="10"></canvas>
 <div class="kix-page-paginated"><div class="kix-canvas-tile-content"><svg width="50" height="50"><rect id="paper" width="50" height="50" fill="rgba(255,255,255,1)"></rect></svg></div>
+<div class="kix-canvas-tile-content" style="position:absolute"><svg width="40" height="40"><image id="svgimg" width="40" height="40" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E"></image></svg></div>
 <div><canvas class="kix-canvas-tile-content" id="clear" width="50" height="50"></canvas></div></div>
+<div class="kix-appview-editor" style="background-color: rgb(255, 255, 255)"><canvas class="kix-canvas-tile-content" id="pageless" width="50" height="50"></canvas></div>
 <script>
+// Pageless mode: the page is the background of an element behind the canvas.
+const pageless = document.getElementById('pageless');
+window.paintPageless = () => {
+  const k = pageless.getContext('2d');
+  k.clearRect(0, 0, 50, 50);
+  k.font = '20px monospace'; k.fillStyle = '#000000'; k.fillText('\\u2588\\u2588', 0, 30);
+};
+pageless.addEventListener('contextrestored', window.paintPageless);
 // The other way Docs draws a page: its color is an SVG shape behind the canvas.
 const clear = document.getElementById('clear');
 function paintClear() {
@@ -26,6 +36,7 @@ const tile = document.querySelector('.kix-canvas-tile-content');
 const c = tile.getContext('2d');
 const img = document.createElement('canvas'); img.width = img.height = 20;
 { const i = img.getContext('2d'); i.fillStyle = '#00ff00'; i.fillRect(0, 0, 20, 20); }
+const see = document.createElement('canvas'); see.width = see.height = 40; // see-through image
 window.paints = 0; window.drawn = [];
 const fill = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); if (c.fillStyle !== color) window.leak = c.fillStyle; };
 // A full block is a letter whose pixels are easy to read.
@@ -41,7 +52,7 @@ function paint(typed) {
   if (!typed) { text('#000000', 15, 35); text('#ff9900', 115, 35); text('#ffffff', 215, 35); }
   text('#ffffff', 15, 130);
   c.strokeStyle = '#000000'; c.lineWidth = 4; c.beginPath(); c.moveTo(5, 205); c.lineTo(405, 205); c.stroke();
-  if (!typed) { c.drawImage(img, 105, 245); fill('rgba(78, 143, 248, 0.5)', 205, 245, 50, 20); }
+  if (!typed) { c.drawImage(see, 305, 245, 40, 40); c.drawImage(see, 355, 245, 20, 20); c.drawImage(img, 105, 245); fill('rgba(78, 143, 248, 0.5)', 205, 245, 50, 20); }
   c.restore();
 }
 tile.addEventListener('contextrestored', () => paint(false));
@@ -117,6 +128,18 @@ await page.evaluate(() => {
 });
 check('custom page color kept', await paper(), 'rgb(28, 69, 135)');
 
+console.log('-- pageless mode');
+const editor = () => page.$eval('.kix-appview-editor', (e) => getComputedStyle(e).backgroundColor);
+await page.evaluate(() => { document.body.classList.add('docs-body-pageless'); window.paintPageless(); });
+check('page', await editor(), 'rgb(50, 52, 55)');
+check('black text', await pixel(5, 22, '#pageless'), '#d1d0c5');
+await page.evaluate(() => {
+  document.querySelector('.kix-appview-editor').style.backgroundColor = '#1c4587';
+  window.paintPageless();
+});
+check('custom page color kept', await editor(), 'rgb(28, 69, 135)');
+await page.evaluate(() => { document.querySelector('.kix-appview-editor').style.backgroundColor = '#ffffff'; window.paintPageless(); });
+
 console.log('-- partial repaints, as while typing');
 await page.evaluate(() => { for (let i = 0; i < 3000; i++) window.paint(true); });
 check('white text on dark cell', await pixel(20, 120), '#d1d0c5');
@@ -126,12 +149,14 @@ console.log('-- switching in the popup');
 const popup = await openPopup();
 await popup.click('[data-theme="serika"]');
 check('light theme page', await pageBecomes('#e1e1e3'), '#e1e1e3');
+check('light theme, pageless', await editor(), 'rgb(225, 225, 227)');
 check('light theme text', await pixel(20, 25), '#323437');
 await popup.uncheck('#enabled');
 check('off: page', await pageBecomes('#ffffff'), '#ffffff');
 check('off: text', await pixel(20, 25), '#000000');
 check('off: page as SVG', await paper(), 'rgb(28, 69, 135)');
 check('off: SVG page not styled', await page.$eval('#paper', (e) => e.style.fill), '');
+check('off: pageless', await editor(), 'rgb(255, 255, 255)');
 check('off: share dialog', await share(), 'rgb(255, 255, 255)');
 check('off: menu', await menu(), 'rgb(31, 31, 31) on rgba(255, 255, 255, 0.5)');
 check('off: icon', await iconFilter(), 'none');
@@ -167,6 +192,44 @@ await row.dispatchEvent('mouseover');
 await pageBecomes('#282a36');
 await hoverPopup.close();
 check('closing the popup restores', await pageBecomes('#e1e1e3'), '#e1e1e3');
+
+console.log('-- white behind images');
+const svgImage = async () => {
+  const png = await page.locator('#svgimg').screenshot();
+  return page.evaluate(async (b64) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const k = new OffscreenCanvas(40, 40).getContext('2d');
+    k.drawImage(bmp, 0, 0);
+    return [...k.getImageData(20, 20, 1, 1).data.slice(0, 3)].join();
+  }, png.toString('base64'));
+};
+check('off: see-through image', await pixel(310, 250), '#e1e1e3');
+check('off: SVG image', (await svgImage()) === '255,255,255', false);
+await popup.check('#white-images');
+await page.waitForFunction(() => document.querySelector('.kix-canvas-tile-content').getContext('2d').getImageData(310, 250, 1, 1).data[0] === 255);
+check('image', await pixel(310, 250), '#ffffff');
+check('icons left alone', await pixel(360, 250), '#e1e1e3');
+check('page around it', await pixel(348, 250), '#e1e1e3');
+check('SVG image', await svgImage(), '255,255,255');
+await popup.uncheck('#white-images');
+
+console.log('-- animated cursor');
+const caretAnimation = () => page.$eval('#kix-current-user-cursor-caret', (e) => getComputedStyle(e).animationName);
+check('serika has none', await popup.isVisible('#animate-row'), false);
+await popup.click('[data-theme="fire"]');
+await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('@keyframes'));
+check('fire', await caretAnimation(), 'mt-themes-caret');
+const first = await caret();
+await page.waitForTimeout(700);
+check('color moves', (await caret()) !== first && first !== 'rgb(0, 0, 0)', true);
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check('reduced motion: still', await caretAnimation(), 'none');
+await page.emulateMedia({ reducedMotion: null });
+await popup.uncheck('#animate-cursor');
+await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('@keyframes'));
+check('switched off', await caret(), await popup.evaluate(() => getComputedStyle(document.querySelector('[data-theme="fire"] .dots span')).backgroundColor));
+await popup.click('[data-theme="serika"]');
+await pageBecomes('#e1e1e3');
 
 console.log('-- reload keeps the theme');
 await page.reload();
