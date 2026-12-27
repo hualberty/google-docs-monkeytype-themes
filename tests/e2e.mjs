@@ -8,6 +8,7 @@ const pageHtml = `<!DOCTYPE html><body style="margin:0">
 <div class="kix-cursor"><div class="kix-cursor-caret" id="kix-current-user-cursor-caret" style="border-left:2px solid #000;height:20px"></div></div>
 <div class="kix-cursor"><div class="kix-cursor-caret" id="theirs" style="border-left:2px solid #b80672;height:20px"></div></div>
 <p id="menu" style="color:var(--gm3-sys-color-on-surface,#1f1f1f);background:rgba(var(--gm3-sys-color-surface-rgb,255,255,255),.5)">Menu</p>
+<span class="docs-title-input-label-inner" id="title">Title</span>
 <div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
 <canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><iframe id="share" src="/drivesharing/driveshare?id=x"></iframe><canvas id="other" width="10" height="10"></canvas>
 <div class="kix-page-paginated"><div class="kix-canvas-tile-content"><svg width="50" height="50"><rect id="paper" width="50" height="50" fill="rgba(255,255,255,1)"></rect></svg></div>
@@ -237,6 +238,31 @@ await page.waitForFunction(() => !document.getElementById('mt-themes-style').tex
 check('switched off', await caret(), await popup.evaluate(() => getComputedStyle(document.querySelector('[data-theme="fire"] .dots span')).backgroundColor));
 await popup.click('[data-theme="serika"]');
 await pageBecomes('#e1e1e3');
+
+console.log('-- title effect and notebook lines');
+const styled = (text) => page.waitForFunction((x) => document.getElementById('mt-themes-style').textContent.includes(x), text);
+const titleStyle = (prop) => page.$eval('#title', (e, p) => getComputedStyle(e)[p], prop);
+const lines = () => page.$eval('.kix-page-paginated', (e) => getComputedStyle(e, '::after').mixBlendMode);
+check('serika: no switches', (await popup.isVisible('#title-row')) || (await popup.isVisible('#lines-row')), false);
+await popup.click('[data-theme="rgb"]');
+await styled('mt-themes-title');
+check('rgb: title animates', await titleStyle('animationName'), 'mt-themes-title');
+await popup.uncheck('#title-effect');
+await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('mt-themes-title'));
+check('title switched off', await titleStyle('animationName'), 'none');
+await popup.check('#title-effect');
+await popup.click('[data-theme="suisei"]');
+await styled('background-clip: text');
+check('suisei: gradient', (await titleStyle('backgroundImage')).startsWith('linear-gradient(120deg'), true);
+await popup.click('[data-theme="dark_note"]');
+await pageBecomes('#1f1f1f');
+check('dark note: lines off by default', await lines(), 'normal');
+await popup.check('#page-lines');
+await styled('mix-blend-mode');
+check('dark note: lines on', await lines(), 'lighten');
+await popup.click('[data-theme="serika"]');
+await pageBecomes('#e1e1e3');
+check('other themes: no lines', await lines(), 'normal');
 
 console.log('-- reload keeps the theme');
 await page.reload();

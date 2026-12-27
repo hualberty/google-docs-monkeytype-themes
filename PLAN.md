@@ -46,6 +46,11 @@ color during the call.
 - **White behind images** (a switch, off by default): paints white just before
   an image is drawn, for transparent images with dark lines. Images under 32
   pixels are icons and are skipped.
+- **Title effects** (`src/effects.ts`): what a theme does to Monkeytype's logo,
+  done to the document's title. Google's own logo is left alone: it's a trademark.
+- **Notebook lines** (dark note, off by default) are a CSS layer over the page
+  that only lightens, so light text covers the lines. They can't line up with
+  text, since Docs' line heights vary.
 - **Privacy:** the hook runs where document text passes through. It must never
   read, store or send it.
 

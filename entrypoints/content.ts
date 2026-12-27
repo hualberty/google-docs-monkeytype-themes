@@ -1,3 +1,4 @@
+import { pageLinesCss, titleCss } from '../src/effects';
 import { interfaceCss, svgFilters } from '../src/interface';
 import { PREVIEW_PORT, THEME_EVENT, type HookState, type PreviewMessage } from '../src/messages';
 import * as settings from '../src/settings';
@@ -19,14 +20,17 @@ export default defineContentScript({
     let previewId: string | null = null;
 
     const load = async () => {
-      const [on, id, specialCursor, whiteImages] = await Promise.all([
+      const [on, id, specialCursor, titleEffect, pageLines, whiteImages] = await Promise.all([
         settings.enabled.getValue(),
         settings.themeId.getValue(),
         settings.specialCursor.getValue(),
+        settings.titleEffect.getValue(),
+        settings.pageLines.getValue(),
         settings.whiteImages.getValue(),
       ]);
-      const chosen = THEMES[previewId ?? id] ?? THEMES[settings.themeId.fallback]!;
-      const theme = on ? chosen : null;
+      const wanted = previewId ?? id;
+      const shownId = THEMES[wanted] ? wanted : settings.themeId.fallback;
+      const theme = on ? THEMES[shownId]! : null;
 
       const parsed = new DOMParser().parseFromString(
         `<svg xmlns="http://www.w3.org/2000/svg">${theme ? svgFilters(theme) : ''}</svg>`,
@@ -35,7 +39,13 @@ export default defineContentScript({
       svg.replaceChildren(
         ...[...parsed.documentElement.children].map((el) => document.importNode(el, true)),
       );
-      style.textContent = theme ? interfaceCss(theme, { specialCursor, whiteImages }) : '';
+      style.textContent = theme
+        ? [
+            interfaceCss(theme, { specialCursor, whiteImages }),
+            titleEffect ? titleCss(shownId, theme) : '',
+            pageLines ? pageLinesCss(shownId) : '',
+          ].join('\n')
+        : '';
       if (!style.isConnected) document.documentElement.append(style, svg);
 
       const state: HookState = { theme, whiteImages };
@@ -60,6 +70,8 @@ export default defineContentScript({
     settings.themeId.watch(load);
     settings.enabled.watch(load);
     settings.specialCursor.watch(load);
+    settings.titleEffect.watch(load);
+    settings.pageLines.watch(load);
     settings.whiteImages.watch(load);
   },
 });

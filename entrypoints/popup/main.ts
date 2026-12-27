@@ -1,3 +1,4 @@
+import { hasPageLines, hasTitleEffect } from '../../src/effects';
 import { interfaceColors } from '../../src/interface';
 import { PREVIEW_PORT, type PreviewMessage } from '../../src/messages';
 import * as settings from '../../src/settings';
@@ -10,15 +11,21 @@ const search = $<HTMLInputElement>('search');
 const list = $<HTMLDivElement>('themes');
 const specialRow = $<HTMLLabelElement>('special-row');
 const specialCursor = $<HTMLInputElement>('special-cursor');
+const titleRow = $<HTMLLabelElement>('title-row');
+const titleEffect = $<HTMLInputElement>('title-effect');
+const linesRow = $<HTMLLabelElement>('lines-row');
+const pageLines = $<HTMLInputElement>('page-lines');
 const whiteImages = $<HTMLInputElement>('white-images');
 const cssNote = $<HTMLParagraphElement>('css-note');
 
 // Read the settings before building the list. Otherwise it could scroll to the
 // saved theme just as someone clicks a row.
-const [on, savedId, special, white] = await Promise.all([
+const [on, savedId, special, title, lines, white] = await Promise.all([
   settings.enabled.getValue(),
   settings.themeId.getValue(),
   settings.specialCursor.getValue(),
+  settings.titleEffect.getValue(),
+  settings.pageLines.getValue(),
   settings.whiteImages.getValue(),
 ]);
 
@@ -73,9 +80,13 @@ empty.hidden = true;
 list.append(empty);
 
 /** Updates everything in the popup that depends on the selected theme. */
-function showDetails(t: Theme) {
+function showDetails(id: string) {
+  const t = THEMES[id]!;
   cssNote.hidden = !t.hasCss;
-  specialRow.hidden = !t.caretAnimation && !t.caretSquiggle; // only a few themes have one
+  // Only a few themes have these.
+  specialRow.hidden = !t.caretAnimation && !t.caretSquiggle;
+  titleRow.hidden = !hasTitleEffect(id, t);
+  linesRow.hidden = !hasPageLines(id);
   paintPopup(t);
 }
 
@@ -83,7 +94,7 @@ function select(id: string) {
   rows.get(selected)?.setAttribute('aria-selected', 'false');
   selected = id;
   rows.get(id)?.setAttribute('aria-selected', 'true');
-  showDetails(THEMES[id]!);
+  showDetails(id);
   void settings.themeId.setValue(id);
   clearTimeout(hoverTimer);
   previewing = id; // the page will show it anyway once the setting saves
@@ -157,13 +168,17 @@ list.addEventListener('keydown', (e) => {
 enabled.checked = on;
 selected = THEMES[savedId] ? savedId : settings.themeId.fallback;
 rows.get(selected)!.setAttribute('aria-selected', 'true');
-showDetails(THEMES[selected]!);
+showDetails(selected);
 specialCursor.checked = special;
+titleEffect.checked = title;
+pageLines.checked = lines;
 whiteImages.checked = white;
 rows.get(selected)!.scrollIntoView({ block: 'center' });
 
 specialCursor.addEventListener('change', () =>
   settings.specialCursor.setValue(specialCursor.checked),
 );
+titleEffect.addEventListener('change', () => settings.titleEffect.setValue(titleEffect.checked));
+pageLines.addEventListener('change', () => settings.pageLines.setValue(pageLines.checked));
 whiteImages.addEventListener('change', () => settings.whiteImages.setValue(whiteImages.checked));
 enabled.addEventListener('change', () => settings.enabled.setValue(enabled.checked));
