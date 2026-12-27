@@ -13,6 +13,7 @@ type Steps = [percent: number, color: string][];
 type TitleEffect =
   | { kind: 'cycle'; seconds: number; steps: Steps }
   | { kind: 'gradient'; angle: number; steps: Steps; slideSeconds?: number }
+  | { kind: 'shadow'; seconds: number; color: string }
   | { kind: 'glow'; seconds: number; from: string; to: string };
 
 const even = (colors: string[]): Steps =>
@@ -52,6 +53,9 @@ function titleEffect(id: string, t: Theme): TitleEffect | null {
           [25, '#2d2076'], [25, '#2e3395'], [50, '#2e3395'], [50, '#3049ba'], [75, '#3049ba'], [75, '#385eca'],
         ],
       };
+    case 'shadow':
+      // Monkeytype fades letters to black instead. This is our own take on it.
+      return { kind: 'shadow', seconds: 6, color: '#333333' };
     case 'phantom':
       return {
         kind: 'glow',
@@ -93,6 +97,16 @@ export function titleCss(id: string, t: Theme): string {
       `${effect.seconds}s alternate`,
       `0%, 100% { text-shadow: ${effect.from}; } 50% { text-shadow: ${effect.to}; }`,
     )}`;
+  }
+  if (effect.kind === 'shadow') {
+    // One dark band in a strip three times as wide as the title. It starts and
+    // ends out of sight, so the loop has no jump. It may go below the readable
+    // minimum: it only covers a few letters at a time, and keeps moving.
+    return `${TITLE} {
+  background: linear-gradient(100deg, ${t.text} 40%, ${effect.color} 48% 52%, ${t.text} 60%) 100% 50% / 300% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}${animate('mt-themes-title', `${effect.seconds}s linear`, '0% { background-position: 100% 50%; } 100% { background-position: 0% 50%; }')}`;
   }
   const stops = effect.steps.map(([at, c]) => `${readable(c)} ${at}%`).join(', ');
   const slide = effect.slideSeconds;

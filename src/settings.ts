@@ -7,6 +7,6 @@ export const specialCursor = storage.defineItem<boolean>('local:specialCursor', 
 /** Color the document's title, on themes that do so to Monkeytype's logo. */
 export const titleEffect = storage.defineItem<boolean>('local:titleEffect', { fallback: true });
 /** Notebook lines on the page, on the theme that has them. */
-export const pageLines = storage.defineItem<boolean>('local:pageLines', { fallback: false });
+export const pageLines = storage.defineItem<boolean>('local:pageLines', { fallback: true });
 /** Paint white behind images, for transparent ones with dark lines. */
 export const whiteImages = storage.defineItem<boolean>('local:whiteImages', { fallback: false });
