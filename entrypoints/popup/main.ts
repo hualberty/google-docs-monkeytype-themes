@@ -1,5 +1,5 @@
 import { hasPageLines, hasTitleEffect } from '../../src/effects';
-import { interfaceColors } from '../../src/interface';
+import { interfaceColors, type CursorSpeed } from '../../src/interface';
 import { PREVIEW_PORT, type PreviewMessage } from '../../src/messages';
 import * as settings from '../../src/settings';
 import type { Theme } from '../../src/theme';
@@ -11,6 +11,7 @@ const search = $<HTMLInputElement>('search');
 const list = $<HTMLDivElement>('themes');
 const specialRow = $<HTMLLabelElement>('special-row');
 const specialCursor = $<HTMLInputElement>('special-cursor');
+const smoothCursor = $<HTMLSelectElement>('smooth-cursor');
 const titleRow = $<HTMLLabelElement>('title-row');
 const titleEffect = $<HTMLInputElement>('title-effect');
 const linesRow = $<HTMLLabelElement>('lines-row');
@@ -21,10 +22,11 @@ const cssNote = $<HTMLParagraphElement>('css-note');
 
 // Read the settings before building the list. Otherwise it could scroll to the
 // saved theme just as someone clicks a row.
-const [on, savedId, special, title, lines, previews, white] = await Promise.all([
+const [on, savedId, special, smooth, title, lines, previews, white] = await Promise.all([
   settings.enabled.getValue(),
   settings.themeId.getValue(),
   settings.specialCursor.getValue(),
+  settings.smoothCursor.getValue(),
   settings.titleEffect.getValue(),
   settings.pageLines.getValue(),
   settings.homePreviews.getValue(),
@@ -172,6 +174,7 @@ selected = THEMES[savedId] ? savedId : settings.themeId.fallback;
 rows.get(selected)!.setAttribute('aria-selected', 'true');
 showDetails(selected);
 specialCursor.checked = special;
+smoothCursor.value = smooth;
 titleEffect.checked = title;
 pageLines.checked = lines;
 homePreviews.checked = previews;
@@ -180,6 +183,9 @@ rows.get(selected)!.scrollIntoView({ block: 'center' });
 
 specialCursor.addEventListener('change', () =>
   settings.specialCursor.setValue(specialCursor.checked),
+);
+smoothCursor.addEventListener('change', () =>
+  settings.smoothCursor.setValue(smoothCursor.value as CursorSpeed),
 );
 titleEffect.addEventListener('change', () => settings.titleEffect.setValue(titleEffect.checked));
 pageLines.addEventListener('change', () => settings.pageLines.setValue(pageLines.checked));

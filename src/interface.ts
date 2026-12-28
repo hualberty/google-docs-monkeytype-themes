@@ -162,6 +162,21 @@ export function svgFilters(t: Theme): string {
 /** Your own cursor only: other people's keep their colors. */
 const CARET = '#kix-current-user-cursor-caret';
 
+export type CursorSpeed = 'off' | 'slow' | 'medium' | 'fast';
+/** Milliseconds per move: Monkeytype's "smooth caret" speeds. */
+const CURSOR_MS = { slow: 150, medium: 100, fast: 85 };
+
+/**
+ * Lets the cursor glide instead of jump. Docs moves it by changing `transform`
+ * on the element around it. Scrolling moves a container, so it doesn't trail then.
+ */
+export function smoothCursorCss(speed: CursorSpeed): string {
+  if (speed === 'off') return '';
+  return `@media (prefers-reduced-motion: no-preference) {
+  .kix-cursor:has(> ${CARET}) { transition: transform ${CURSOR_MS[speed]}ms ease-out !important; }
+}`;
+}
+
 function caretCss(t: Theme, special: boolean): string {
   const still = `${CARET} { border-color: ${t.caret} !important; }`;
   if (special && t.caretSquiggle) {

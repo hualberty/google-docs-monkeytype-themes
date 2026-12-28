@@ -240,6 +240,19 @@ check('switched off', await caret(), await popup.evaluate(() => getComputedStyle
 await popup.click('[data-theme="serika"]');
 await pageBecomes('#e1e1e3');
 
+console.log('-- smooth cursor');
+const glide = (id) => page.$eval(id, (e) => getComputedStyle(e.parentElement).transitionDuration);
+check('off by default', await glide('#kix-current-user-cursor-caret'), '0s');
+await popup.selectOption('#smooth-cursor', 'medium');
+await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('100ms'));
+check('medium', await glide('#kix-current-user-cursor-caret'), '0.1s');
+check("other people's unchanged", await glide('#theirs'), '0s');
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check('reduced motion: jumps', await glide('#kix-current-user-cursor-caret'), '0s');
+await page.emulateMedia({ reducedMotion: null });
+await popup.selectOption('#smooth-cursor', 'off');
+await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('100ms'));
+
 console.log('-- homepage previews');
 /** The colors the preview really shows, white part then black part. */
 const preview = async () => {

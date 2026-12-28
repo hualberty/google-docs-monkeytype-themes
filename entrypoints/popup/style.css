@@ -51,6 +51,17 @@ input[type='checkbox'] {
   border-radius: 6px;
   width: 100%;
 }
+select {
+  font: inherit;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.spread {
+  justify-content: space-between;
+}
 #search::placeholder {
   color: var(--dim);
 }

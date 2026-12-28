@@ -20,6 +20,7 @@ Write in Google Docs with the color themes from Monkeytype, the minimalist typin
 - Search the list, and hover a theme to preview it on your document.
 - Your text colors and highlights are kept, and adjusted only where they would be hard to read.
 - Images are not recolored. For see-through images with dark lines, there is a "White behind images" switch.
+- Optional smooth cursor that glides as you type, at three speeds.
 - Some themes bring extras from Monkeytype: color-cycling cursors, title effects, and dark note's notebook lines. Each has a switch.
 - Only you see the theme. Your document isn't changed, and it prints with its own colors.
 

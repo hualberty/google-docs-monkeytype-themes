@@ -1,5 +1,5 @@
 import { pageLinesCss, titleCss } from '../src/effects';
-import { homePreviewsCss, interfaceCss, svgFilters } from '../src/interface';
+import { homePreviewsCss, interfaceCss, smoothCursorCss, svgFilters } from '../src/interface';
 import { PREVIEW_PORT, THEME_EVENT, type HookState, type PreviewMessage } from '../src/messages';
 import * as settings from '../src/settings';
 import { THEMES } from '../src/themes.generated';
@@ -20,10 +20,11 @@ export default defineContentScript({
     let previewId: string | null = null;
 
     const load = async () => {
-      const [on, id, specialCursor, titleEffect, pageLines, homePreviews, whiteImages] = await Promise.all([
+      const [on, id, specialCursor, smoothCursor, titleEffect, pageLines, homePreviews, whiteImages] = await Promise.all([
         settings.enabled.getValue(),
         settings.themeId.getValue(),
         settings.specialCursor.getValue(),
+        settings.smoothCursor.getValue(),
         settings.titleEffect.getValue(),
         settings.pageLines.getValue(),
         settings.homePreviews.getValue(),
@@ -43,6 +44,7 @@ export default defineContentScript({
       style.textContent = theme
         ? [
             interfaceCss(theme, { specialCursor, whiteImages }),
+            smoothCursorCss(smoothCursor),
             titleEffect ? titleCss(shownId, theme) : '',
             pageLines ? pageLinesCss(shownId) : '',
             homePreviews ? homePreviewsCss : '',
@@ -72,6 +74,7 @@ export default defineContentScript({
     settings.themeId.watch(load);
     settings.enabled.watch(load);
     settings.specialCursor.watch(load);
+    settings.smoothCursor.watch(load);
     settings.titleEffect.watch(load);
     settings.pageLines.watch(load);
     settings.homePreviews.watch(load);
