@@ -10,7 +10,7 @@ const pageHtml = `<!DOCTYPE html><body style="margin:0">
 <p id="menu" style="color:var(--gm3-sys-color-on-surface,#1f1f1f);background:rgba(var(--gm3-sys-color-surface-rgb,255,255,255),.5)">Menu</p>
 <div class="docs-homescreen-grid-item-thumbnail" id="thumb" style="width:30px;height:20px;background:linear-gradient(90deg,#fff 50%,#000 50%)"></div>
 <span class="docs-title-input-label-inner" id="title">Title</span>
-<div class="docs-icon-img" style="width:10px;height:10px;background:#444746"></div>
+<div class="docs-icon" style="width:10px;height:10px;overflow:hidden"><div class="docs-icon-img" style="width:9996px;height:10px;background:#444746"></div></div>
 <canvas class="kix-canvas-tile-content" width="400" height="300"></canvas><iframe id="share" src="/drivesharing/driveshare?id=x"></iframe><canvas id="other" width="10" height="10"></canvas>
 <div class="kix-page-paginated"><div class="kix-canvas-tile-content"><svg width="50" height="50"><rect id="paper" width="50" height="50" fill="rgba(255,255,255,1)"></rect></svg></div>
 <div class="kix-canvas-tile-content" style="position:absolute"><svg width="40" height="40"><image id="svgimg" width="40" height="40" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'/%3E"></image></svg></div>
@@ -113,7 +113,7 @@ check('cursor', await caret(), 'rgb(226, 183, 20)');
 check("someone else's cursor", await page.$eval('#theirs', (e) => getComputedStyle(e).borderLeftColor), 'rgb(184, 6, 114)');
 const menu = () => page.$eval('#menu', (e) => `${getComputedStyle(e).color} on ${getComputedStyle(e).backgroundColor}`);
 check('menu', await menu(), 'rgb(209, 208, 197) on rgba(50, 52, 55, 0.5)');
-const iconFilter = () => page.$eval('.docs-icon-img', (e) => getComputedStyle(e).filter);
+const iconFilter = () => page.$eval('.docs-icon', (e) => getComputedStyle(e).filter);
 check('icon', await iconFilter(), 'url("#mt-themes-icon")');
 
 const share = () =>

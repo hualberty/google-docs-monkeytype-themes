@@ -113,6 +113,12 @@ export function toRoles(t: Theme): Record<string, string> {
 }
 
 const ICON_FILTER = 'mt-themes-icon';
+/**
+ * The small box that shows one icon. Inside it, `.docs-icon-img` is a picture of
+ * every icon, about 10,000px wide. Filtering that whole picture made icons blurry
+ * in Firefox at 150% scaling, so we filter the box.
+ */
+const ICON_BOX = '.docs-icon:has(> .docs-icon-img:not(.docs-icon-masked-image))';
 
 /**
  * Icons are grey pictures, so CSS colors can't reach them. This filter keeps an
@@ -201,10 +207,8 @@ export function interfaceCss(t: Theme, options: InterfaceOptions): string {
   return `
 :root { scrollbar-color: ${roles.outline} transparent; }
 :root, body { ${vars.join(' ')} }
-.docs-icon-img:not(.docs-icon-masked-image) { filter: url(#${ICON_FILTER}) !important; }
-.goog-toolbar-button-checked .docs-icon-img:not(.docs-icon-masked-image) {
-  filter: url(#${ICON_FILTER}-on) !important;
-}
+${ICON_BOX} { filter: url(#${ICON_FILTER}) !important; }
+.goog-toolbar-button-checked ${ICON_BOX} { filter: url(#${ICON_FILTER}-on) !important; }
 ${PAGELESS} { background-color: var(${PAPER_VAR}, ${t.bg}) !important; }
 /* Menus share the page's color, so give them an edge. */
 .goog-menu { outline: 1px solid ${roles['outline-variant']}; }
