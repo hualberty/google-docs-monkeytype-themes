@@ -1,7 +1,8 @@
 import { hasPageLines, hasTitleEffect } from '../../src/effects';
-import { interfaceColors, type CursorSpeed } from '../../src/interface';
+import { interfaceColors } from '../../src/interface';
 import { PREVIEW_PORT, type PreviewMessage } from '../../src/messages';
 import * as settings from '../../src/settings';
+import type { CursorSpeed } from '../../src/smoothCursor';
 import type { Theme } from '../../src/theme';
 import { THEMES } from '../../src/themes.generated';
 

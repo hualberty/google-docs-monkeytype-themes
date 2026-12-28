@@ -46,8 +46,9 @@ color during the call.
 - **White behind images** (a switch, off by default): paints white just before
   an image is drawn, for transparent images with dark lines. Images under 32
   pixels are icons and are skipped.
-- **Smooth cursor** (off by default) is a CSS transition with Monkeytype's speeds.
-  Docs moves the cursor with `transform`, so it can glide.
+- **Smooth cursor** (off by default, `src/smoothCursor.ts`) moves the cursor in
+  small steps, at Monkeytype's speeds. Not with a CSS transition: that made the
+  browser regroup what's drawn after the cursor, and sidebar text flashed.
 - **Title effects** (`src/effects.ts`): what a theme does to Monkeytype's logo,
   done to the document's title. Google's own logo is left alone: it's a trademark.
 - **Notebook lines** (dark note, on by default) are a CSS layer over the page

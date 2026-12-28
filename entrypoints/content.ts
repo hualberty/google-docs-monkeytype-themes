@@ -1,7 +1,8 @@
 import { pageLinesCss, titleCss } from '../src/effects';
-import { homePreviewsCss, interfaceCss, smoothCursorCss, svgFilters } from '../src/interface';
+import { homePreviewsCss, interfaceCss, svgFilters } from '../src/interface';
 import { PREVIEW_PORT, THEME_EVENT, type HookState, type PreviewMessage } from '../src/messages';
 import * as settings from '../src/settings';
+import { createSmoothCursor } from '../src/smoothCursor';
 import { THEMES } from '../src/themes.generated';
 
 // Reads the settings and passes the theme to the page.
@@ -15,6 +16,8 @@ export default defineContentScript({
     style.id = 'mt-themes-style';
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('style', 'position:absolute;width:0;height:0');
+
+    const cursor = createSmoothCursor();
 
     /** The theme the popup is previewing (the mouse rests on it). Never saved. */
     let previewId: string | null = null;
@@ -44,13 +47,14 @@ export default defineContentScript({
       style.textContent = theme
         ? [
             interfaceCss(theme, { specialCursor, whiteImages }),
-            smoothCursorCss(smoothCursor),
             titleEffect ? titleCss(shownId, theme) : '',
             pageLines ? pageLinesCss(shownId) : '',
             homePreviews ? homePreviewsCss : '',
           ].join('\n')
         : '';
       if (!style.isConnected) document.documentElement.append(style, svg);
+
+      cursor.setSpeed(on ? smoothCursor : 'off');
 
       const state: HookState = { theme, whiteImages };
       document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: JSON.stringify(state) }));

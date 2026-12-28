@@ -1,5 +1,5 @@
 import { storage } from '#imports';
-import type { CursorSpeed } from './interface';
+import type { CursorSpeed } from './smoothCursor';
 
 export const enabled = storage.defineItem<boolean>('local:enabled', { fallback: true });
 export const themeId = storage.defineItem<string>('local:themeId', { fallback: 'serika_dark' });

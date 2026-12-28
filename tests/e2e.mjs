@@ -241,17 +241,36 @@ await popup.click('[data-theme="serika"]');
 await pageBecomes('#e1e1e3');
 
 console.log('-- smooth cursor');
-const glide = (id) => page.$eval(id, (e) => getComputedStyle(e.parentElement).transitionDuration);
-check('off by default', await glide('#kix-current-user-cursor-caret'), '0s');
+/** Moves the cursor by 100px as Docs does. Returns the places it was seen at. */
+const glide = (id = '#kix-current-user-cursor-caret') =>
+  page.$eval(id, async (caret) => {
+    const el = caret.parentElement;
+    const x = () => Math.round(caret.getBoundingClientRect().x);
+    const frame = () => new Promise(requestAnimationFrame);
+    el.style.transform = 'translate(0px, 0px)';
+    await new Promise((r) => setTimeout(r, 250));
+    const from = x();
+    el.style.transform = 'translate(100px, 0px)';
+    const seen = [];
+    for (const t0 = performance.now(); performance.now() - t0 < 250; ) {
+      await frame();
+      seen.push(x() - from);
+    }
+    return { between: seen.some((p) => p > 0 && p < 100), end: seen.at(-1), animations: el.getAnimations().length };
+  }, undefined).then((r) => JSON.stringify(r));
+const jumps = '{"between":false,"end":100,"animations":0}';
+const glides = '{"between":true,"end":100,"animations":0}';
+check('off by default', await glide(), jumps);
 await popup.selectOption('#smooth-cursor', 'medium');
-await page.waitForFunction(() => document.getElementById('mt-themes-style').textContent.includes('100ms'));
-check('medium', await glide('#kix-current-user-cursor-caret'), '0.1s');
-check("other people's unchanged", await glide('#theirs'), '0s');
+await page.waitForTimeout(300);
+check('medium: glides, without a browser animation', await glide(), glides);
+check("other people's: jump", await glide('#theirs'), jumps);
 await page.emulateMedia({ reducedMotion: 'reduce' });
-check('reduced motion: jumps', await glide('#kix-current-user-cursor-caret'), '0s');
+check('reduced motion: jumps', await glide(), jumps);
 await page.emulateMedia({ reducedMotion: null });
 await popup.selectOption('#smooth-cursor', 'off');
-await page.waitForFunction(() => !document.getElementById('mt-themes-style').textContent.includes('100ms'));
+await page.waitForTimeout(300);
+check('switched off: jumps', await glide(), jumps);
 
 console.log('-- homepage previews');
 /** The colors the preview really shows, white part then black part. */
